@@ -5,13 +5,7 @@ import { isAvailableAsync as isSharingAvailableAsync, shareAsync } from 'expo-sh
 
 import { Logger } from '../state/Logger'
 
-export const AppDirectory = {
-    ModelPath: `${Paths.document.uri}models/`,
-    SessionPath: `${Paths.document.uri}session/`,
-    CharacterPath: `${Paths.document.uri}characters/`,
-    Assets: `${Paths.document.uri}appAssets/`,
-    Attachments: `${Paths.document.uri}attachments/`,
-}
+export { AppDirectory } from '../constants/directories'
 
 export namespace FileUtils {
     export const getDocumentDir = (dir: string) => {

@@ -1,9 +1,9 @@
 import React, { act } from 'react'
 
 import Alert from '../components/views/Alert'
+import { exportBackup, exportDatabase, restoreBackup } from '../lib/backup/actions'
 import { exportCards } from '../lib/state/characters/actions'
 import { useSelectionStore } from '../lib/state/characters/selectionStore'
-import { exportFullBackup, restoreFullBackup } from '../lib/utils/backup'
 import { cleanupOrphanedAvatarsAndVacuum, scanOrphanedAvatars } from '../lib/utils/storageCleanup'
 import DatabaseSettings from '../screens/AppSettingsScreen/DatabaseSettings'
 import SelectionBar from '../screens/CharacterListScreen/SelectionBar'
@@ -24,7 +24,7 @@ jest.mock('../lib/theme/ThemeManager', () => ({
     Theme: {
         useTheme: () => ({
             color: {
-                neutral: { _100: '#111111', _200: '#222222' },
+                neutral: { _100: '#111111', _200: '#222222', _300: '#333333' },
                 primary: { _500: '#7755cc' },
                 text: { _100: '#ffffff', _300: '#cccccc', _400: '#999999', _500: '#777777' },
                 error: { _300: '#ff6666' },
@@ -83,50 +83,39 @@ jest.mock('../components/buttons/ThemedButton', () => ({
     default: (props: object) => require('react').createElement('ThemedButton', props),
 }))
 
+jest.mock('../components/input/ThemedSwitchRow', () => ({
+    __esModule: true,
+    default: (props: object) => require('react').createElement('ThemedSwitchRow', props),
+}))
+
 jest.mock('../components/text/SectionTitle', () => ({
     __esModule: true,
     default: ({ children }: { children: React.ReactNode }) =>
         require('react').createElement('SectionTitle', null, children),
 }))
 
+jest.mock('../components/text/TText', () => ({
+    __esModule: true,
+    default: ({ children, ...props }: { children: React.ReactNode }) =>
+        require('react').createElement('TText', props, children),
+}))
+
+jest.mock('react-native-progress', () => ({
+    Bar: (props: object) => require('react').createElement('ProgressBar', props),
+}))
+
 jest.mock('../lib/state/Logger', () => ({
     Logger: { info: jest.fn(), infoToast: jest.fn(), errorToast: jest.fn(), stackTrace: jest.fn() },
-}))
-
-jest.mock('@appconfig', () => ({
-    __esModule: true,
-    default: { expo: { version: '0.8.8' } },
-}))
-
-jest.mock('expo', () => ({
-    reloadAppAsync: jest.fn(async () => {}),
 }))
 
 jest.mock('expo-document-picker', () => ({
     getDocumentAsync: jest.fn(),
 }))
 
-jest.mock('expo-file-system', () => ({
-    Paths: { document: { uri: 'file:///document/' }, cache: { uri: 'file:///cache/' } },
-}))
-
-jest.mock('@vali98/react-native-fs', () => ({
-    localDownload: jest.fn(async () => {}),
-}))
-
-jest.mock('../db/dataMigrations', () => ({
-    migrateData: jest.fn(async () => {}),
-    resetDataMigrationFlags: jest.fn(),
-}))
-
-jest.mock('../lib/utils/File', () => ({
-    copyFile: jest.fn(async () => true),
-    deleteFile: jest.fn(() => true),
-}))
-
-jest.mock('../lib/utils/backup', () => ({
-    exportFullBackup: jest.fn(async () => {}),
-    restoreFullBackup: jest.fn(async () => {}),
+jest.mock('../lib/backup/actions', () => ({
+    exportBackup: jest.fn(async () => {}),
+    exportDatabase: jest.fn(async () => {}),
+    restoreBackup: jest.fn(async () => {}),
 }))
 
 jest.mock('../lib/utils/storageCleanup', () => ({
@@ -144,7 +133,6 @@ const { Characters } = require('../lib/state/characters') as {
     Characters: { actions: { exportCards: jest.Mock } }
 }
 const { getDocumentAsync } = require('expo-document-picker') as { getDocumentAsync: jest.Mock }
-const { reloadAppAsync } = require('expo') as { reloadAppAsync: jest.Mock }
 const { create } = require('react-test-renderer')
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -195,28 +183,35 @@ test('SelectionBar exports selected characters with progress and exits selection
     act(() => renderer.unmount())
 })
 
-test('DatabaseSettings renders Full Backup and Restore Full Backup options and runs flows', async () => {
+test('DatabaseSettings renders official backup & restore UI and executes export, restore, and database export', async () => {
     let renderer: any
     act(() => {
         renderer = create(<DatabaseSettings />)
     })
 
+    const keySwitch = renderer.root.findByType('ThemedSwitchRow')
+    expect(keySwitch.props.value).toBe(false)
+    act(() => {
+        keySwitch.props.onChangeValue(true)
+    })
+
     const buttons = renderer.root.findAllByType('ThemedButton')
-    const fullBackupBtn = buttons.find(
-        (b: any) => b.props.label === 'Full Backup (Database + Avatars)'
-    )
-    const restoreBtn = buttons.find((b: any) => b.props.label === 'Restore Full Backup (ZIP)')
-    expect(fullBackupBtn).toBeDefined()
+    const exportBtn = buttons.find((b: any) => b.props.label === 'Save backup to Downloads')
+    const restoreBtn = buttons.find((b: any) => b.props.label === 'Restore backup')
+    const exportDbBtn = buttons.find((b: any) => b.props.label === 'Export database')
+    expect(exportBtn).toBeDefined()
     expect(restoreBtn).toBeDefined()
+    expect(exportDbBtn).toBeDefined()
 
     act(() => {
-        fullBackupBtn.props.onPress()
+        exportBtn.props.onPress()
     })
     const backupAlert = jest.mocked(Alert.alert).mock.calls[0][0]
     await act(async () => {
-        await backupAlert.buttons[1].onPress?.()
+        await backupAlert.buttons![1].onPress?.()
     })
-    expect(exportFullBackup).toHaveBeenCalledWith('0.8.8')
+    expect(exportBackup).toHaveBeenCalledWith(true, expect.any(Function))
+    expect(jest.mocked(Alert.alert).mock.calls[1][0].title).toBe('Backup complete')
 
     getDocumentAsync.mockResolvedValueOnce({
         canceled: false,
@@ -225,14 +220,16 @@ test('DatabaseSettings renders Full Backup and Restore Full Backup options and r
     await act(async () => {
         await restoreBtn.props.onPress()
     })
-    const restoreAlert = jest.mocked(Alert.alert).mock.calls[1][0]
+    const restoreAlert = jest.mocked(Alert.alert).mock.calls[2][0]
     await act(async () => {
-        await restoreAlert.buttons[1].onPress?.()
+        await restoreAlert.buttons![1].onPress?.()
     })
-    expect(restoreFullBackup).toHaveBeenCalledWith('file:///picked/backup.zip', {
-        onBeforeReplaceDb: expect.any(Function),
+    expect(restoreBackup).toHaveBeenCalledWith('file:///picked/backup.zip', expect.any(Function))
+
+    await act(async () => {
+        await exportDbBtn.props.onPress()
     })
-    expect(reloadAppAsync).toHaveBeenCalledTimes(1)
+    expect(exportDatabase).toHaveBeenCalledWith(expect.any(Function))
 
     act(() => renderer.unmount())
 })
@@ -273,7 +270,7 @@ test('DatabaseSettings scans orphaned avatars, confirms cleanup + VACUUM, and sh
     expect(confirmAlert.buttons).toHaveLength(2)
 
     await act(async () => {
-        await confirmAlert.buttons[1].onPress?.()
+        await confirmAlert.buttons![1].onPress?.()
     })
 
     expect(cleanupOrphanedAvatarsAndVacuum).toHaveBeenCalledWith(mockOrphans)

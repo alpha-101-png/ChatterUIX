@@ -7,7 +7,8 @@ import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
 import ThemedButton from '@components/buttons/ThemedButton'
 import HeaderTitle from '@components/views/HeaderTitle'
-import { db } from '@db/db'
+import { ensureCustomSchemaSync } from '@db/customSchema'
+import { db, sqliteDB } from '@db/db'
 import { prepareOnboarding, useOnboardingStore } from '@lib/onboarding/store'
 import useLocalAuth from '@lib/hooks/LocalAuth'
 import { Theme } from '@lib/theme/ThemeManager'
@@ -49,6 +50,7 @@ const useStartupRoutine = () => {
          */
         if (success) {
             let active = true
+            ensureCustomSchemaSync(sqliteDB)
             void prepareOnboarding()
                 .then(() => startupApp())
                 .then(() => {

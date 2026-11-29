@@ -1,326 +1,374 @@
-import JSZip from 'jszip'
-
-import { sqliteDB } from '../db/db'
-import { resetDataMigrationFlags } from '../db/dataMigrations'
 import {
-    BACKUP_DB_ENTRY,
-    BACKUP_MANIFEST_ENTRY,
-    buildFullBackupZipBytes,
-    isValidSqliteBytes,
-    remapDocumentUri,
-    remapRestoredDatabase,
-    restoreFullBackup,
-    sanitizeArchiveFilename,
-    type BackupManifest,
-} from '../lib/utils/backup'
+    ensureCustomSchemaAsync,
+    ensureCustomSchemaIfMigratedSync,
+    ensureCustomSchemaSync,
+} from '../db/customSchema'
+import { exportPreferences } from '../lib/backup/policy'
+import { AppSettings } from '../lib/constants/appSettings'
+import { Storage } from '../lib/constants/storageKeys'
 import {
-    copyFile,
-    copyFileSync,
-    deleteFile,
-    makeDirectory,
-    readFileBytes,
-    writeCacheFile,
-    writeFileBytes,
-} from '../lib/utils/File'
+    readPreferences,
+    writePreferences,
+    preferencesSchema,
+    type Preferences,
+} from '../lib/backup/preferences'
+import { remapAttachmentUri, manifestSchema } from '../lib/backup/format'
+import { applyPendingRestore } from '../lib/backup/recovery'
+import { Directory, File } from 'expo-file-system'
 
-const mockStagedDb = {
-    getAllSync: jest.fn(() => []),
-    runSync: jest.fn(),
-    withTransactionSync: jest.fn((fn: () => void) => fn()),
-    execSync: jest.fn(),
-    closeAsync: jest.fn(async () => {}),
-}
-
-jest.mock('i18next', () => ({
-    t: (_key: string, defaultValue?: string) => defaultValue ?? _key,
-}))
-
-jest.mock('expo-file-system', () => ({
-    Paths: {
-        document: { uri: 'file:///new-device/files/' },
-        cache: { uri: 'file:///new-device/cache/' },
-    },
-}))
-
-jest.mock('expo-sqlite', () => ({
-    openDatabaseSync: jest.fn(() => mockStagedDb),
-}))
-
-jest.mock('../db/dataMigrations', () => ({
-    resetDataMigrationFlags: jest.fn(),
-}))
-
-jest.mock('../db/db', () => ({
-    db: {
-        query: {
-            characters: {
-                findMany: jest.fn(async () => []),
-            },
-        },
-    },
-    sqliteDB: {
-        execSync: jest.fn(),
-        closeSync: jest.fn(),
-        serializeAsync: jest.fn(async () => new Uint8Array()),
-    },
-}))
-
-jest.mock('../lib/state/characters/images', () => ({
-    getCardImageUri: (imageId: number) => `file:///new-device/files/characters/${imageId}.png`,
-}))
-
-jest.mock('../lib/utils/File', () => ({
-    AppDirectory: {
-        CharacterPath: 'file:///new-device/files/characters/',
-    },
-    copyFile: jest.fn(async () => true),
-    copyFileSync: jest.fn(() => true),
-    deleteFile: jest.fn(() => true),
-    directoryExists: jest.fn(() => false),
-    fileExists: jest.fn(() => false),
-    listFiles: jest.fn(() => []),
-    makeDirectory: jest.fn(async () => {}),
-    readFileBytes: jest.fn(),
-    shareOrSaveFile: jest.fn(async () => {}),
-    writeCacheFile: jest.fn((filename: string) => `file:///new-device/cache/${filename}`),
-    writeFileBytes: jest.fn(),
-}))
-
-beforeEach(() => {
-    jest.clearAllMocks()
-})
-
-test('archive filename sanitization, SQLite header validation, and URI remapping handle edge cases', () => {
-    expect(sanitizeArchiveFilename('../../evil.png')).toBe('evil.png')
-    expect(sanitizeArchiveFilename('..')).toBe('')
-    expect(sanitizeArchiveFilename('avatars/123.png')).toBe('123.png')
-
-    const validHeader = new Uint8Array(32)
-    const magic = 'SQLite format 3\0'
-    for (let i = 0; i < magic.length; i++) validHeader[i] = magic.charCodeAt(i)
-    expect(isValidSqliteBytes(validHeader)).toBe(true)
-    expect(isValidSqliteBytes(new Uint8Array([1, 2, 3]))).toBe(false)
-
-    expect(
-        remapDocumentUri(
-            'file:///old-device/Documents/attachments/img.png',
-            'file:///new-device/files/',
-            'file:///old-device/Documents/'
-        )
-    ).toBe('file:///new-device/files/attachments/img.png')
-
-    expect(
-        remapDocumentUri(
-            'file:///var/mobile/Containers/Data/Application/OLD-UUID/Documents/characters/77.png',
-            'file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/'
-        )
-    ).toBe('file:///var/mobile/Containers/Data/Application/NEW-UUID/Documents/characters/77.png')
-
-    expect(remapDocumentUri('https://example.com/a.png', 'file:///new-device/files/')).toBe(
-        'https://example.com/a.png'
-    )
-})
-
-test('buildFullBackupZipBytes packs database/chatterui.db, avatars, and manifest.json', async () => {
-    const dbBytes = new Uint8Array([83, 81, 76, 105, 116, 101])
-    const avatarBytes = new Uint8Array([137, 80, 78, 71])
-    const bgBytes = new Uint8Array([1, 2, 3, 4])
-    const avatarFiles = new Map<string, Uint8Array>([
-        ['101.png', avatarBytes],
-        ['202.png', bgBytes],
-    ])
-
-    const zipBytes = await buildFullBackupZipBytes({
-        appVersion: '0.8.8',
-        dbBytes,
-        characters: [{ id: 5, image_id: 101, background_image: 202 }],
-        avatarFiles,
-        documentUri: 'file:///device/files/',
-    })
-
-    const zip = await JSZip.loadAsync(zipBytes)
-    expect(await zip.file(BACKUP_DB_ENTRY)!.async('uint8array')).toEqual(dbBytes)
-    expect(await zip.file('avatars/101.png')!.async('uint8array')).toEqual(avatarBytes)
-    expect(await zip.file('avatars/202.png')!.async('uint8array')).toEqual(bgBytes)
-
-    const manifest = JSON.parse(
-        await zip.file(BACKUP_MANIFEST_ENTRY)!.async('text')
-    ) as BackupManifest
-    expect(manifest.appVersion).toBe('0.8.8')
-    expect(manifest.documentUri).toBe('file:///device/files/')
-    expect(manifest.avatars).toEqual({ '5': '101.png' })
-    expect(manifest.characters).toEqual({
-        '5': {
-            imageId: 101,
-            avatar: '101.png',
-            backgroundImageId: 202,
-            background: '202.png',
-        },
-    })
-})
-
-const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
-const runIfSqlite = sqlite ? test : test.skip
-
-runIfSqlite(
-    'remapRestoredDatabase updates stored document URIs and manifest avatar IDs in SQLite',
-    () => {
-        const fs = require('fs') as typeof import('fs')
-        const path = require('path') as typeof import('path')
-        const connection = new sqlite!.DatabaseSync(':memory:', {
-            enableDoubleQuotedStringLiterals: true,
-        })
-        const directory = path.join(__dirname, '../db/migrations')
-        const journal = JSON.parse(
-            fs.readFileSync(path.join(directory, 'meta/_journal.json'), 'utf8')
-        )
-        for (const { tag } of journal.entries) {
-            connection.exec(fs.readFileSync(path.join(directory, `${tag}.sql`), 'utf8'))
+// Simulate files surviving a process restart, including Expo's moveSync URI mutation.
+const mockDisk = new Map<string, string | null>()
+let mockFailMove: string | undefined
+jest.mock('expo-file-system', () => {
+    class Entry {
+        uri: string
+        constructor(...parts: (string | { uri: string })[]) {
+            this.uri = parts
+                .map((part) => (typeof part === 'string' ? part : part.uri))
+                .join('/')
+                .replace(/\/+/g, '/')
+                .replace('file:/', 'file:///')
+                .replace(/\/$/, '')
         }
-
-        connection
-            .prepare(`INSERT INTO characters (id, type, name, image_id) VALUES (?, ?, ?, ?)`)
-            .run(1, 'character', 'Alice', -1)
-        connection
-            .prepare(
-                `INSERT INTO chats (id, create_date, character_id, name, scroll_offset) VALUES (?, ?, ?, ?, ?)`
-            )
-            .run(1, 0, 1, 'Chat', 0)
-        connection
-            .prepare(
-                `INSERT INTO chat_entries (id, chat_id, is_user, name, "order", swipe_id) VALUES (?, ?, ?, ?, ?, ?)`
-            )
-            .run(1, 1, 0, 'Alice', 0, 0)
-        connection
-            .prepare(
-                `INSERT INTO chat_attachment (id, chat_entry_id, uri, type, mime_type, name, size) VALUES (?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-                1,
-                1,
-                'file:///old-install/files/attachments/photo.png',
-                'image',
-                'image/png',
-                'photo.png',
-                100
-            )
-        connection
-            .prepare(
-                `INSERT INTO model_data (id, file, name, file_path, file_size, params, quantization, context_length, architecture, create_date, last_modified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-                1,
-                'm.gguf',
-                'M',
-                'file:///old-install/files/models/m.gguf',
-                100,
-                '7B',
-                'Q4',
-                4096,
-                'llama',
-                0,
-                0
-            )
-
-        const adapter = {
-            getAllSync: <T>(source: string, params: (string | number | null)[] = []) =>
-                connection.prepare(source).all(...params) as T[],
-            runSync: (source: string, params: (string | number | null)[] = []) =>
-                connection.prepare(source).run(...params),
-            withTransactionSync: (task: () => void) => {
-                connection.exec('BEGIN')
-                try {
-                    task()
-                    connection.exec('COMMIT')
-                } catch (err) {
-                    connection.exec('ROLLBACK')
-                    throw err
+        get exists() {
+            return mockDisk.has(this.uri)
+        }
+        create() {
+            mockDisk.set(this.uri, null)
+        }
+        delete() {
+            for (const key of mockDisk.keys())
+                if (key === this.uri || key.startsWith(this.uri + '/')) mockDisk.delete(key)
+        }
+        moveSync(destination: Entry) {
+            if (mockFailMove === destination.uri) {
+                mockFailMove = undefined
+                throw new Error('Disk failure')
+            }
+            const source = this.uri
+            for (const [key, value] of [...mockDisk]) {
+                if (key === source || key.startsWith(source + '/')) {
+                    mockDisk.set(destination.uri + key.slice(source.length), value)
+                    mockDisk.delete(key)
                 }
-            },
+            }
+            this.uri = destination.uri
         }
-
-        const extractedAvatars = new Set(['alice_custom.png'])
-        const copiedPairs: [string, string][] = []
-
-        remapRestoredDatabase(adapter, {
-            targetDocumentUri: 'file:///new-install/files/',
-            manifest: {
-                documentUri: 'file:///old-install/files/',
-                avatars: { '1': 'alice_custom.png' },
-            },
-            extractedAvatars,
-            copyAvatar: (from, to) => {
-                copiedPairs.push([from, to])
-                return true
-            },
-        })
-
-        const updatedChar = connection
-            .prepare(`SELECT image_id FROM characters WHERE id = 1`)
-            .get() as { image_id: number }
-        expect(updatedChar.image_id).toBeGreaterThan(0)
-        expect(copiedPairs).toEqual([['alice_custom.png', `${updatedChar.image_id}.png`]])
-
-        const updatedAttachment = connection
-            .prepare(`SELECT uri FROM chat_attachment WHERE id = 1`)
-            .get() as { uri: string }
-        expect(updatedAttachment.uri).toBe('file:///new-install/files/attachments/photo.png')
-
-        const updatedModel = connection
-            .prepare(`SELECT file_path FROM model_data WHERE id = 1`)
-            .get() as { file_path: string }
-        expect(updatedModel.file_path).toBe('file:///new-install/files/models/m.gguf')
-
-        connection.close()
+        write(value: string) {
+            mockDisk.set(this.uri, value)
+        }
+        textSync() {
+            const value = mockDisk.get(this.uri)
+            if (typeof value !== 'string') throw new Error('Missing file')
+            return value
+        }
     }
-)
-
-test('restoreFullBackup validates archive, extracts avatars, replaces DB cleanly, and resets flags', async () => {
-    const dbBytes = new Uint8Array(32)
-    const magic = 'SQLite format 3\0'
-    for (let i = 0; i < magic.length; i++) dbBytes[i] = magic.charCodeAt(i)
-    const avatarBytes = new Uint8Array([137, 80, 78, 71])
-
-    const zipBytes = await buildFullBackupZipBytes({
-        appVersion: '0.8.8',
-        dbBytes,
-        characters: [{ id: 1, image_id: 55, background_image: null }],
-        avatarFiles: new Map([['55.png', avatarBytes]]),
-        documentUri: 'file:///old-device/files/',
-    })
-
-    jest.mocked(readFileBytes).mockResolvedValueOnce(zipBytes)
-    const onBeforeReplaceDb = jest.fn(async () => {})
-
-    await restoreFullBackup('file:///picked/backup.zip', { onBeforeReplaceDb })
-
-    expect(makeDirectory).toHaveBeenCalledWith('file:///new-device/files/characters/')
-    expect(writeFileBytes).toHaveBeenCalledWith(
-        'file:///new-device/files/characters/55.png',
-        avatarBytes
-    )
-    expect(writeCacheFile).toHaveBeenCalledWith(
-        expect.stringMatching(/^chatterui-restore-\d+\.db$/),
-        dbBytes
-    )
-    expect(onBeforeReplaceDb).toHaveBeenCalledTimes(1)
-    expect(sqliteDB.closeSync).toHaveBeenCalledTimes(1)
-    expect(deleteFile).toHaveBeenCalledWith('file:///new-device/files/SQLite/db.db')
-    expect(deleteFile).toHaveBeenCalledWith('file:///new-device/files/SQLite/db.db-wal')
-    expect(deleteFile).toHaveBeenCalledWith('file:///new-device/files/SQLite/db.db-shm')
-    expect(copyFile).toHaveBeenCalledWith({
-        from: expect.stringMatching(/^file:\/\/\/new-device\/cache\/chatterui-restore-\d+\.db$/),
-        to: 'file:///new-device/files/SQLite/db.db',
-    })
-    expect(resetDataMigrationFlags).toHaveBeenCalledTimes(1)
+    return { Directory: Entry, File: Entry, Paths: { document: { uri: 'file:///document/' } } }
+})
+const storage = (initial: Record<string, string | boolean | number> = {}) => {
+    const values = new Map(Object.entries(initial))
+    return {
+        values,
+        getAllKeys: () => [...values.keys()],
+        getString: (key: string) =>
+            typeof values.get(key) === 'string' ? (values.get(key) as string) : undefined,
+        getBoolean: (key: string) =>
+            typeof values.get(key) === 'boolean' ? (values.get(key) as boolean) : undefined,
+        getNumber: (key: string) =>
+            typeof values.get(key) === 'number' ? (values.get(key) as number) : undefined,
+        clearAll: () => values.clear(),
+        set: (key: string, value: string | boolean | number | ArrayBuffer) => {
+            if (value instanceof ArrayBuffer) throw new Error('Unexpected binary')
+            values.set(key, value)
+        },
+    }
+}
+const write = (path: string, data: string) => new File('file:///document', path).write(data)
+const read = (path: string) => new File('file:///document', path).textSync()
+const envelope = (state: unknown) => JSON.stringify({ state, version: 3 })
+const prepareRestore = () => {
+    new Directory('file:///document', '.restore/payload').create()
+    write('.restore/ready', '{}')
+    write('.restore/payload/preferences.json', JSON.stringify({ [AppSettings.AutoScroll]: false }))
+    write('.restore/payload/database.sqlite', 'new database')
+    for (const name of ['characters', 'appAssets', 'attachments'])
+        new Directory('file:///document', `.restore/payload/${name}`).create()
+    write('.restore/payload/attachments/new.wav', 'new audio')
+}
+beforeEach(() => {
+    mockDisk.clear()
+    mockFailMove = undefined
 })
 
-test('restoreFullBackup rejects ZIP archives without a valid database/chatterui.db', async () => {
-    const emptyZip = await new JSZip().generateAsync({ type: 'uint8array' })
-    jest.mocked(readFileBytes).mockResolvedValueOnce(emptyZip)
+test('preferences round-trip retains false and untouched Zustand envelopes including summaryRetainCount', () => {
+    const values = {
+        [AppSettings.AutoScroll]: false,
+        [Storage.Samplers]: envelope({ list: [] }),
+        [Storage.SummarySettings]: envelope({ enabled: true, summaryRetainCount: 8 }),
+        'migration.swipe_reasoning': true,
+    }
+    const source = storage(values)
+    const snapshot = preferencesSchema.parse(readPreferences(source))
+    const target = storage({ stale: 'remove me' })
+    writePreferences(target, snapshot)
+    expect(Object.fromEntries(target.values)).toEqual(values)
+})
 
-    await expect(restoreFullBackup('file:///picked/invalid.zip')).rejects.toThrow(
-        'database/chatterui.db'
+test('default export removes connection keys and device state while retaining connection ids', () => {
+    const connection = { id: 8, key: 'private', endpoint: 'https://example.com' }
+    const values = readPreferences(
+        storage({
+            [Storage.API]: envelope({ connections: [connection] }),
+            [Storage.EngineData]: envelope({
+                lastModel: { id: 3 },
+                config: { devices: ['GPU'], n_ctx: 4096 },
+            }),
+            [Storage.TTS]: envelope({
+                voice: { identifier: 'device-voice' },
+                rate: 1.2,
+                enabled: true,
+            }),
+            [Storage.Downloads]: 'download state',
+            [Storage.KV]: 'kv state',
+            [Storage.Logs]: 'logs',
+            'other-preference': 'retained',
+        })
     )
-    expect(sqliteDB.closeSync).not.toHaveBeenCalled()
+    const exported = exportPreferences(values, false)
+    expect(JSON.parse(exported[Storage.API] as string).state.connections).toEqual([
+        { ...connection, key: '' },
+    ])
+    expect(exported).not.toHaveProperty(Storage.Downloads)
+    expect(exported).not.toHaveProperty(Storage.KV)
+    expect(exported).not.toHaveProperty(Storage.Logs)
+    expect(exported['other-preference']).toBe('retained')
+    expect(JSON.parse(exported[Storage.TTS] as string).state).toEqual({ rate: 1.2, enabled: true })
+    expect(JSON.parse(values[Storage.TTS] as string).state.voice.identifier).toBe('device-voice')
+    expect(JSON.parse(exported[Storage.EngineData] as string).state).toEqual({
+        config: { devices: [], n_ctx: 4096 },
+    })
+    expect(JSON.parse(values[Storage.API] as string).state.connections[0].key).toBe('private')
+    expect(
+        JSON.parse(exportPreferences(values, true)[Storage.API] as string).state.connections[0].key
+    ).toBe('private')
+})
+
+test('media paths move between installations and traversal paths are rejected', () => {
+    expect(
+        remapAttachmentUri(
+            'file:///data/user/0/com.Vali98.ChatterUI/files/attachments/a.wav',
+            'file:///data/user/0/com.Vali98.ChatterUI/files/',
+            'file:///data/user/0/com.alpha.chatteruix/files/'
+        )
+    ).toBe('file:///data/user/0/com.alpha.chatteruix/files/attachments/a.wav')
+    for (const uri of [
+        'file:///elsewhere/a.wav',
+        'file:///old/attachments/../db.db',
+        'file:///old/attachments/%2e%2e/db.db',
+    ])
+        expect(() => remapAttachmentUri(uri, 'file:///old/', 'file:///new/')).toThrow()
+    expect(() => manifestSchema.parse({ format: 'other' })).toThrow()
+})
+
+test('replacement restores media, database and preferences while leaving models untouched', () => {
+    prepareRestore()
+    write('SQLite/db.db', 'old database')
+    write('SQLite/db.db-wal', 'old WAL')
+    new Directory('file:///document', 'attachments').create()
+    write('attachments/old.wav', 'old audio')
+    write('models/model.gguf', 'model')
+    const kv = storage({ stale: 'old preference' })
+    expect(applyPendingRestore(kv)).toBe('restored')
+    expect(read('SQLite/db.db')).toBe('new database')
+    expect(new File('file:///document/SQLite/db.db-wal').exists).toBe(false)
+    expect(new File('file:///document/attachments/old.wav').exists).toBe(false)
+    expect(read('attachments/new.wav')).toBe('new audio')
+    expect(read('models/model.gguf')).toBe('model')
+    expect(Object.fromEntries(kv.values)).toEqual({ [AppSettings.AutoScroll]: false })
+    expect(new Directory('file:///document/.restore').exists).toBe(false)
+})
+
+test('a failed replacement restores the original database, media, WAL and preferences', () => {
+    prepareRestore()
+    write('SQLite/db.db', 'old database')
+    write('SQLite/db.db-wal', 'old WAL')
+    new Directory('file:///document', 'attachments').create()
+    write('attachments/old.wav', 'old audio')
+    mockFailMove = 'file:///document/SQLite/db.db'
+    const kv = storage({ [AppSettings.AutoScroll]: true })
+    expect(applyPendingRestore(kv)).toBe('rolledBack')
+    expect(read('SQLite/db.db')).toBe('old database')
+    expect(read('SQLite/db.db-wal')).toBe('old WAL')
+    expect(read('attachments/old.wav')).toBe('old audio')
+    expect(new File('file:///document/attachments/new.wav').exists).toBe(false)
+    expect(kv.values.get(AppSettings.AutoScroll)).toBe(true)
+})
+
+test('restart after interruption rolls back before opening the database', () => {
+    prepareRestore()
+    write('.restore/applying', '')
+    write('.restore/existing.json', JSON.stringify(['db.db', 'attachments']))
+    write(
+        '.restore/rollback-preferences.json',
+        JSON.stringify({
+            [AppSettings.AutoScroll]: true,
+        } satisfies Preferences)
+    )
+    write('.restore/rollback/db.db', 'old database')
+    new Directory('file:///document', '.restore/rollback/attachments').create()
+    write('.restore/rollback/attachments/old.wav', 'old audio')
+    write('SQLite/db.db', 'new database')
+    new Directory('file:///document', 'attachments').create()
+    write('attachments/new.wav', 'new audio')
+    const kv = storage({ [AppSettings.AutoScroll]: false })
+    expect(applyPendingRestore(kv)).toBe('rolledBack')
+    expect(read('SQLite/db.db')).toBe('old database')
+    expect(read('attachments/old.wav')).toBe('old audio')
+    expect(kv.values.get(AppSettings.AutoScroll)).toBe(true)
+    expect(new Directory('file:///document/.restore').exists).toBe(false)
+})
+
+test('a committed restore is not rolled back if cleanup was interrupted', () => {
+    prepareRestore()
+    write('.restore/committed', '')
+    write('SQLite/db.db', 'restored database')
+    const kv = storage({ [AppSettings.AutoScroll]: false })
+    applyPendingRestore(kv)
+    expect(read('SQLite/db.db')).toBe('restored database')
+    expect(kv.values.get(AppSettings.AutoScroll)).toBe(false)
+    expect(new Directory('file:///document/.restore').exists).toBe(false)
+})
+
+test('model cleanup removes device-specific records and links while preserving other links', async () => {
+    const { excludeModelData } = require('../lib/backup/policy')
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite')!
+    const database = new DatabaseSync(':memory:')
+    try {
+        database.exec(`
+            PRAGMA foreign_keys = ON;
+            CREATE TABLE model_data (id INTEGER PRIMARY KEY, file_path TEXT);
+            CREATE TABLE model_mmproj_links (
+                model_id INTEGER REFERENCES model_data(id),
+                mmproj_id INTEGER REFERENCES model_data(id)
+            );
+            CREATE TABLE characterLinks (id INTEGER PRIMARY KEY, type TEXT, value INTEGER);
+            INSERT INTO model_data VALUES (1, 'file:///old/models/model.gguf'), (2, 'content://linked-projector');
+            INSERT INTO model_mmproj_links VALUES (1, 2);
+            INSERT INTO characterLinks VALUES (1, 'model_id', 1), (2, 'connection_id', 7);
+        `)
+        await excludeModelData({ execAsync: async (sql: string) => database.exec(sql) })
+        expect(database.prepare('SELECT * FROM model_data').all()).toEqual([])
+        expect(database.prepare('SELECT * FROM model_mmproj_links').all()).toEqual([])
+        expect(database.prepare('SELECT type, value FROM characterLinks').all()).toEqual([
+            { type: 'connection_id', value: 7 },
+        ])
+    } finally {
+        database.close()
+    }
+})
+
+test('post-restore schema safeguard idempotently adds custom folder tables and is_pinned to an official ChatterUI DB', async () => {
+    const fs = require('fs') as typeof import('fs')
+    const path = require('path') as typeof import('path')
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite')!
+    const database = new DatabaseSync(':memory:', { enableDoubleQuotedStringLiterals: true })
+    try {
+        // Apply only official upstream migrations 0000..0028 (without 0029..0031 custom tables/columns)
+        const dir = path.join(__dirname, '../db/migrations')
+        const journal = JSON.parse(fs.readFileSync(path.join(dir, 'meta/_journal.json'), 'utf8'))
+        for (const entry of journal.entries) {
+            if (entry.idx > 28) break
+            database.exec(fs.readFileSync(path.join(dir, `${entry.tag}.sql`), 'utf8'))
+        }
+        database
+            .prepare(`INSERT INTO characters (id, type, name, image_id) VALUES (?, ?, ?, ?)`)
+            .run(1, 'character', 'Official Bot', 100)
+
+        const asyncAdapter = {
+            execAsync: async (sql: string) => {
+                database.exec(sql)
+            },
+            getAllAsync: async <T>(sql: string) => database.prepare(sql).all() as T[],
+        }
+        await ensureCustomSchemaAsync(asyncAdapter)
+        // Running a second time must be completely idempotent
+        await ensureCustomSchemaAsync(asyncAdapter)
+
+        const tables = new Set(
+            (
+                database
+                    .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+                    .all() as { name: string }[]
+            ).map((row) => row.name)
+        )
+        expect(tables.has('character_folders')).toBe(true)
+        expect(tables.has('character_folder_members')).toBe(true)
+
+        const charCols = database.prepare('PRAGMA table_info(characters);').all() as {
+            name: string
+        }[]
+        expect(charCols.some((col) => col.name === 'is_pinned')).toBe(true)
+        const folderCols = database.prepare('PRAGMA table_info(character_folders);').all() as {
+            name: string
+        }[]
+        expect(folderCols.some((col) => col.name === 'is_pinned')).toBe(true)
+
+        const bot = database.prepare('SELECT is_pinned FROM characters WHERE id = 1').get() as {
+            is_pinned: number
+        }
+        expect(bot.is_pinned).toBe(0)
+    } finally {
+        database.close()
+    }
+})
+
+test('ensureCustomSchemaIfMigratedSync only creates custom tables once __drizzle_migrations reaches latest journal timestamp', () => {
+    const fs = require('fs') as typeof import('fs')
+    const path = require('path') as typeof import('path')
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite')!
+    const database = new DatabaseSync(':memory:', { enableDoubleQuotedStringLiterals: true })
+    try {
+        const dir = path.join(__dirname, '../db/migrations')
+        const journal = JSON.parse(fs.readFileSync(path.join(dir, 'meta/_journal.json'), 'utf8'))
+        for (const entry of journal.entries) {
+            if (entry.idx > 28) break
+            database.exec(fs.readFileSync(path.join(dir, `${entry.tag}.sql`), 'utf8'))
+        }
+        database.exec(
+            'CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT NOT NULL, created_at NUMERIC);'
+        )
+        database
+            .prepare('INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)')
+            .run('m28', journal.entries[28].when)
+
+        const syncAdapter = {
+            execSync: (sql: string) => {
+                database.exec(sql)
+            },
+            getAllSync: <T>(sql: string) => database.prepare(sql).all() as T[],
+            getFirstSync: <T>(sql: string) => (database.prepare(sql).get() as T) ?? null,
+        }
+
+        // Before latest migration timestamp, safeguard defers so Drizzle migrations 0029..0031 won't collide
+        ensureCustomSchemaIfMigratedSync(syncAdapter)
+        const beforeTables = database
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'character_folders'")
+            .all()
+        expect(beforeTables).toHaveLength(0)
+
+        // Once __drizzle_migrations is at latest journal timestamp, safeguard ensures tables & columns
+        const latestWhen = Math.max(...journal.entries.map((entry: { when: number }) => entry.when))
+        database
+            .prepare('INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)')
+            .run('m31', latestWhen)
+        ensureCustomSchemaIfMigratedSync(syncAdapter)
+        ensureCustomSchemaSync(syncAdapter)
+
+        const afterTables = database
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'character_folders'")
+            .all()
+        expect(afterTables).toHaveLength(1)
+    } finally {
+        database.close()
+    }
 })
