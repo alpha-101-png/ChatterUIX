@@ -25,6 +25,7 @@ import { manifestSchema, remapAttachmentUri } from './format'
 import { exportPreferences, excludeModelData, excludedMediaFiles } from './policy'
 import { readPreferences, preferencesSchema } from './preferences'
 import { mediaDirectories, restoreDirectory } from './recovery'
+import { extractZipToDirectory } from './zipExtract'
 
 export type BackupProgress = (
     stage: 'preparing' | 'packing' | 'saving' | 'extracting' | 'validating' | 'restarting',
@@ -185,35 +186,7 @@ export const restoreBackup = async (uri: string, report: BackupProgress) => {
         const payload = new Directory(root, 'payload')
         payload.create()
         report('extracting', 0)
-        const archiveZip = await JSZip.loadAsync(await archive.bytes())
-        const entries = Object.values(archiveZip.files)
-        const total = Math.max(1, entries.length)
-        let extracted = 0
-        for (const entry of entries) {
-            const normalized = entry.name.replace(/\/+$/, '')
-            if (!normalized) {
-                extracted++
-                continue
-            }
-            if (
-                entry.name.startsWith('/') ||
-                entry.name.includes('\\') ||
-                entry.name.includes('\0')
-            )
-                throw new Error('Invalid entry path in backup')
-            const parts = normalized.split('/')
-            if (parts.some((part) => !part || part === '.' || part === '..'))
-                throw new Error('Invalid entry path in backup')
-            if (entry.dir) {
-                new Directory(payload, ...parts).create({ intermediates: true, idempotent: true })
-            } else {
-                const targetFile = new File(payload, ...parts)
-                targetFile.parentDirectory.create({ intermediates: true, idempotent: true })
-                targetFile.write(await entry.async('uint8array'))
-            }
-            extracted++
-            report('extracting', (extracted / total) * 100)
-        }
+        await extractZipToDirectory(archive, payload, (progress) => report('extracting', progress))
         archive.delete()
         report('validating')
         const manifestFile = new File(payload, 'manifest.json')

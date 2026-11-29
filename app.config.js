@@ -74,7 +74,7 @@ module.exports = {
             [
                 './expo-build-plugins/androidattributes.plugin.js',
                 {
-                    'android:largeHeap': true,
+                    'android:largeHeap': 'true',
                 },
             ],
             ['@vali98/react-native-process-text', { label: 'Ask In ChatterUi' }],
