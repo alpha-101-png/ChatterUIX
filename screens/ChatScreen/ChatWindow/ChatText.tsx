@@ -13,12 +13,13 @@ import ChatReasoning from './ChatReasoning'
 type ChatTextProps = {
     reasoning?: string
     swipeText: string
+    selectable?: boolean
 }
 
-const ChatText: React.FC<ChatTextProps> = ({ swipeText, reasoning }) => {
+const ChatText: React.FC<ChatTextProps> = ({ swipeText, reasoning, selectable = true }) => {
     const { t } = useTranslation()
     const { spacing } = Theme.useTheme()
-    const { markdown, rules, style } = MarkdownStyle.useCustomFormatting()
+    const { markdown, rules, style } = MarkdownStyle.useCustomFormatting(selectable)
     const [showHidden, setShowHidden] = useState(false)
     const viewRef = useRef<View>(null)
     const animHeight = useAnimatedValue(-1)
@@ -55,7 +56,9 @@ const ChatText: React.FC<ChatTextProps> = ({ swipeText, reasoning }) => {
     return (
         <Animated.View style={{ overflow: 'scroll', height: animHeight }}>
             <View style={{ minHeight: 10 }} ref={viewRef} onLayout={updateHeight}>
-                {renderedReasoning ? <ChatReasoning content={renderedReasoning} /> : null}
+                {renderedReasoning ? (
+                    <ChatReasoning content={renderedReasoning} selectable={selectable} />
+                ) : null}
                 <View style={{ paddingHorizontal: spacing.m, paddingVertical: spacing.sm }}>
                     <Markdown mergeStyle={false} markdownit={markdown} rules={rules} style={style}>
                         {renderedText}

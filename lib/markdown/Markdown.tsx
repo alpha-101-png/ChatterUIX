@@ -4,7 +4,7 @@ import { t } from 'i18next'
 import { RaTeXView } from 'ratex-react-native'
 import React, { ReactNode, useCallback, useMemo, useState } from 'react'
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { MarkdownIt } from 'react-native-markdown-display'
+import { MarkdownIt, renderRules as defaultRenderRules } from 'react-native-markdown-display'
 
 import IconButton from '@components/buttons/IconButton'
 import { ChatStyle } from '@lib/state/ChatStyle'
@@ -103,10 +103,45 @@ const ImageAdapter = ({
     )
 }
 
-export namespace MarkdownStyle {
-    export const Rules = MarkdownIt({ typographer: true }).use(doubleQuotePlugin).use(latexPlugin)
+const SELECTABLE_TEXT_RULE_KEYS = [
+    'text',
+    'strong',
+    'em',
+    's',
+    'code_inline',
+    'code_block',
+    'link',
+    'span',
+] as const
 
-    export const RenderRules: Record<string, (...props: any) => ReactNode> = {
+const withSelectableText = (
+    rule: ((...props: any[]) => ReactNode) | undefined,
+    selectable: boolean
+) => {
+    if (!rule || !selectable) return rule
+    return (...props: any[]) => {
+        const element = rule(...props)
+        if (!React.isValidElement(element) || element.type !== Text) {
+            return element
+        }
+        return React.cloneElement(element as React.ReactElement<{ selectable?: boolean }>, {
+            selectable: true,
+        })
+    }
+}
+
+const createRenderRules = (selectable = true): Record<string, (...props: any) => ReactNode> => {
+    const defaultTextRules: Record<string, (...props: any) => ReactNode> = {}
+    for (const key of SELECTABLE_TEXT_RULE_KEYS) {
+        const wrapped = withSelectableText(
+            defaultRenderRules?.[key] as ((...props: any[]) => ReactNode) | undefined,
+            selectable
+        )
+        if (wrapped) defaultTextRules[key] = wrapped
+    }
+
+    return {
+        ...defaultTextRules,
         fence: (node: any, children: any, parent: any, styles: any, inheritedStyles = {}) => {
             let { content, sourceInfo } = node
             if (
@@ -142,7 +177,9 @@ export namespace MarkdownStyle {
                             />
                         )}
                     </View>
-                    <Text style={[inheritedStyles, styles.fence]}>{content}</Text>
+                    <Text selectable={selectable} style={[inheritedStyles, styles.fence]}>
+                        {content}
+                    </Text>
                 </View>
             )
         },
@@ -161,7 +198,7 @@ export namespace MarkdownStyle {
             let [open, close] = quotes[quoteType] || quotes.english
             if (node.sourceMeta?.dangling) close = ''
             return (
-                <Text key={node.key} style={styles.double_quote}>
+                <Text key={node.key} selectable={selectable} style={styles.double_quote}>
                     {open}
                     {children}
                     {close}
@@ -248,6 +285,7 @@ export namespace MarkdownStyle {
                         return (
                             <Text
                                 key={`run-${index}`}
+                                selectable={selectable}
                                 style={[
                                     styles.textgroup,
                                     {
@@ -268,7 +306,10 @@ export namespace MarkdownStyle {
         },
         inline: (node: any, children: any, parent: any, styles: any) => {
             return (
-                <Text key={node.key} style={[styles.inline, { flexWrap: 'wrap', width: '100%' }]}>
+                <Text
+                    key={node.key}
+                    selectable={selectable}
+                    style={[styles.inline, { flexWrap: 'wrap', width: '100%' }]}>
                     {children}
                 </Text>
             )
@@ -294,17 +335,25 @@ export namespace MarkdownStyle {
             )
         },
     }
+}
 
-    export const useCustomFormatting = () => {
+export namespace MarkdownStyle {
+    export const Rules = MarkdownIt({ typographer: true }).use(doubleQuotePlugin).use(latexPlugin)
+
+    export const RenderRules: Record<string, (...props: any) => ReactNode> = createRenderRules(true)
+    const NonSelectableRenderRules: Record<string, (...props: any) => ReactNode> =
+        createRenderRules(false)
+
+    export const useCustomFormatting = (selectable = true) => {
         const mdStyle = useMarkdownStyle()
 
         const { markdown, rules, style } = useMemo(
             () => ({
                 markdown: Rules,
-                rules: RenderRules,
+                rules: selectable ? RenderRules : NonSelectableRenderRules,
                 style: mdStyle,
             }),
-            [mdStyle]
+            [mdStyle, selectable]
         )
         return { markdown, rules, style }
     }

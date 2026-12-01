@@ -122,6 +122,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
                         autoScroll ? null : { minIndexForVisible: 0, autoscrollToTopThreshold: 50 }
                     }
                     keyboardShouldPersistTaps="handled"
+                    removeClippedSubviews={false}
                     inverted
                     data={entryIdList.map((item, index) => ({
                         index: entryIdList.length - index - 1,

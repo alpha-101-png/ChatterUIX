@@ -18,12 +18,13 @@ import ChatReasoning from './ChatReasoning'
 type ChatTextProps = {
     isGenerating: boolean
     swipe: ChatSwipe
+    selectable?: boolean
 }
 
-const ChatTextLast: React.FC<ChatTextProps> = ({ isGenerating, swipe }) => {
+const ChatTextLast: React.FC<ChatTextProps> = ({ isGenerating, swipe, selectable = true }) => {
     const { t } = useTranslation()
     const { spacing } = Theme.useTheme()
-    const { markdown, rules, style } = MarkdownStyle.useCustomFormatting()
+    const { markdown, rules, style } = MarkdownStyle.useCustomFormatting(selectable)
 
     const generation = useSwipeGeneration(swipe.id)
     const buffer = { data: generation?.text ?? swipe.swipe }
@@ -79,7 +80,11 @@ const ChatTextLast: React.FC<ChatTextProps> = ({ isGenerating, swipe }) => {
         <Animated.View style={{ overflow: 'scroll', height: animHeight }}>
             <View style={{ minHeight: 10 }} ref={viewRef} onLayout={updateHeight}>
                 {reasoning ? (
-                    <ChatReasoning content={reasoning} generating={!!generation && isGenerating} />
+                    <ChatReasoning
+                        content={reasoning}
+                        generating={!!generation && isGenerating}
+                        selectable={selectable}
+                    />
                 ) : null}
                 <View style={{ paddingHorizontal: spacing.m, paddingVertical: spacing.sm }}>
                     {swipe.id === currentSwipeId &&

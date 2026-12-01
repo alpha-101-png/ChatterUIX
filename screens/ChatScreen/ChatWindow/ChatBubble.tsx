@@ -1,5 +1,6 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Pressable, Text, View } from 'react-native'
+import { type GestureResponderEvent, Pressable, Text, View } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import Animated from 'react-native-reanimated'
 import { useShallow } from 'zustand/react/shallow'
@@ -13,12 +14,14 @@ import { Theme } from '@lib/theme/ThemeManager'
 
 import { useMessageActionAnchor } from './ChatActionAnchor'
 import ChatAttachments from './ChatAttachments'
-import { useChatEditorStore } from './ChatEditor'
 import ChatSwipes from './ChatSwipes'
 import ChatText from './ChatText'
 import ChatTextLast from './ChatTextLast'
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
+
+const LONG_PRESS_SUPPRESS_MS = 400
+const PRESS_MOVE_SLOP = 12
 
 type ChatTextProps = {
     index: number
@@ -48,13 +51,36 @@ const ChatBubble: React.FC<ChatTextProps> = ({
         }))
     )
 
-    const showEditor = useChatEditorStore((state) => state.show)
-    const handleEnableEdit = () => {
-        if (!isGenerating) showEditor(entry.id)
-    }
+    const pressOriginRef = useRef<{ time: number; pageX: number; pageY: number } | null>(null)
 
     const swipe = entry.swipes[0]
     if (!entry || !swipe) return
+
+    const handlePressIn = (event: GestureResponderEvent) => {
+        pressOriginRef.current = {
+            time: Date.now(),
+            pageX: event?.nativeEvent?.pageX ?? 0,
+            pageY: event?.nativeEvent?.pageY ?? 0,
+        }
+    }
+
+    const handlePress = (event?: GestureResponderEvent) => {
+        const origin = pressOriginRef.current
+        pressOriginRef.current = null
+        if (origin) {
+            const elapsed = Date.now() - origin.time
+            const pageX = event?.nativeEvent?.pageX ?? origin.pageX
+            const pageY = event?.nativeEvent?.pageY ?? origin.pageY
+            // Suppress single-tap action menu when releasing a native text-selection long-press or drag.
+            if (
+                elapsed >= LONG_PRESS_SUPPRESS_MS ||
+                Math.hypot(pageX - origin.pageX, pageY - origin.pageY) > PRESS_MOVE_SLOP
+            ) {
+                return
+            }
+        }
+        setShowOptions(isGenerating ? undefined : entry.id, entry)
+    }
 
     const showSwipe = !entry.is_user && isLastMessage
     const timings = swipe.timings
@@ -63,11 +89,9 @@ const ChatBubble: React.FC<ChatTextProps> = ({
             <AnimatedPressable
                 ref={anchorRef}
                 collapsable={false}
-                onPress={() => {
-                    setShowOptions(isGenerating ? undefined : entry.id, entry)
-                }}
-                style={[bubbleStyle, { marginBottom: showSwipe ? 0 : 4 }]}
-                onLongPress={handleEnableEdit}>
+                onPressIn={handlePressIn}
+                onPress={handlePress}
+                style={[bubbleStyle, { marginBottom: showSwipe ? 0 : 4 }]}>
                 {isLastMessage ? (
                     <ChatTextLast isGenerating={isGenerating} swipe={swipe} />
                 ) : (

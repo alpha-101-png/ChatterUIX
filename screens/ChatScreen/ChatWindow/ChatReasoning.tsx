@@ -8,13 +8,15 @@ import { Theme } from '@lib/theme/ThemeManager'
 const ChatReasoning = ({
     content,
     generating = false,
+    selectable = true,
 }: {
     content: string
     generating?: boolean
+    selectable?: boolean
 }) => {
     const { color } = Theme.useTheme()
     const { t } = useTranslation()
-    const { markdown, rules, style } = MarkdownStyle.useCustomFormatting()
+    const { markdown, rules, style } = MarkdownStyle.useCustomFormatting(selectable)
     return (
         <Accordion
             label={t(generating ? 'chat.reasoning.generating' : 'chat.reasoning.label')}
