@@ -120,6 +120,8 @@
     "settings.appearance.characterBackground": "角色背景",
     "settings.appearance.previewBackground": "预览背景",
     "settings.appearance.backgroundOverride": "有专属背景的角色将使用角色背景，而不是应用背景。",
+    "settings.appearance.transparentChatUI": "透明聊天气泡与输入框",
+    "settings.appearance.transparentChatUIDescription": "使消息气泡背景和底部消息输入栏 100% 透明，以透出聊天背景。",
     "settings.backup.title": "备份与恢复",
     "settings.backup.description": "将应用数据备份为 ZIP 文件。不包含模型。",
     "settings.backup.includeKeys": "包含 API 密钥",

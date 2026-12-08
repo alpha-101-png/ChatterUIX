@@ -120,6 +120,8 @@
     "settings.appearance.characterBackground": "Фон персонажа",
     "settings.appearance.previewBackground": "Предпросмотр фона",
     "settings.appearance.backgroundOverride": "Собственный фон персонажа используется вместо фона приложения.",
+    "settings.appearance.transparentChatUI": "Прозрачные пузыри чата и поле ввода",
+    "settings.appearance.transparentChatUIDescription": "Сделать фон пузырей сообщений и нижней панели ввода полностью прозрачным, чтобы просвечивал фон чата.",
     "settings.backup.title": "Резервное копирование и восстановление",
     "settings.backup.description": "Сохраните данные приложения в ZIP. Модели не включаются.",
     "settings.backup.includeKeys": "Включить ключи API",

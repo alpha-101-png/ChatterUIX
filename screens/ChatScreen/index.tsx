@@ -139,7 +139,12 @@ const ChatScreen = () => {
                     closeDirection: 'left',
                 },
             ]}>
-            <View style={{ flex: 1, paddingBottom: insets.bottom + 4 }}>
+            <View
+                style={{
+                    flex: 1,
+                    paddingBottom: insets.bottom + 4,
+                    backgroundColor: 'transparent',
+                }}>
                 <Animated.View style={animatedStyle}>
                     <HeaderTitle />
                     <GuideHost
@@ -150,7 +155,7 @@ const ChatScreen = () => {
                         headerLeft={renderHeaderButtonLeft}
                         headerRight={renderHeaderButtonRight}
                     />
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, backgroundColor: 'transparent' }}>
                         {typeof chatId === 'number' && (
                             <ChatWindow chatId={chatId} scrollData={scrollData} />
                         )}

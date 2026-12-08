@@ -134,6 +134,8 @@
     "settings.appearance.characterBackground": "Character background",
     "settings.appearance.previewBackground": "Preview background",
     "settings.appearance.backgroundOverride": "Characters with their own background use it instead of the app background.",
+    "settings.appearance.transparentChatUI": "Transparent Chat Bubbles & Input",
+    "settings.appearance.transparentChatUIDescription": "Make message bubble backgrounds and the bottom message input bar 100% transparent so the chat background shows through.",
     "settings.buildBadge.appName": "FE Alpha",
     "settings.buildBadge.version": "v{{version}}",
     "settings.buildBadge.customBuild": "Custom Build",

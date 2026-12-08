@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import Markdown from 'react-native-markdown-display'
+import { useMMKVBoolean } from 'react-native-mmkv'
 
 import Accordion from '@components/views/Accordion'
+import { AppSettings } from '@lib/constants/appSettings'
 import { MarkdownStyle } from '@lib/markdown/Markdown'
 import { Theme } from '@lib/theme/ThemeManager'
 
@@ -15,13 +17,16 @@ const ChatReasoning = ({
     selectable?: boolean
 }) => {
     const { color } = Theme.useTheme()
+    const [transparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
     const { t } = useTranslation()
     const { markdown, rules, style } = MarkdownStyle.useCustomFormatting(selectable)
     return (
         <Accordion
             label={t(generating ? 'chat.reasoning.generating' : 'chat.reasoning.label')}
             accordionStyle={{
-                backgroundColor: color.chat.section.headerBackground,
+                backgroundColor: transparentChatUI
+                    ? 'transparent'
+                    : color.chat.section.headerBackground,
                 borderColor: color.chat.section.border,
                 borderWidth: 1,
                 borderBottomLeftRadius: 0,
@@ -30,7 +35,7 @@ const ChatReasoning = ({
                 borderTopRightRadius: 8,
             }}
             bodyStyle={{
-                backgroundColor: color.chat.section.background,
+                backgroundColor: transparentChatUI ? 'transparent' : color.chat.section.background,
                 borderColor: color.chat.section.border,
             }}
             labelStyle={{ color: color.chat.section.headerText }}

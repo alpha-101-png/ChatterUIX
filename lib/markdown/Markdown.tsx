@@ -387,6 +387,7 @@ export namespace MarkdownStyle {
                     body: {
                         color: color.chat.text,
                         textAlign: 'auto',
+                        backgroundColor: 'transparent',
                     },
 
                     // Headings

@@ -23,6 +23,7 @@ const ChatFrame: React.FC<ChatFrameProps> = ({ children, index, isGenerating, is
     const { color, spacing, borderRadius, fontSize } = Theme.useTheme()
     const [wide] = useMMKVBoolean(AppSettings.WideChatMode)
     const [alternate] = useMMKVBoolean(AppSettings.AlternatingChatMode)
+    const [transparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
 
     const setShowViewer = useAvatarViewerStore((state) => state.setShow)
     const characterImageId = Characters.useCharacterState((state) => state.card?.image_id) ?? 0
@@ -52,7 +53,7 @@ const ChatFrame: React.FC<ChatFrameProps> = ({ children, index, isGenerating, is
                     paddingHorizontal: 8,
                     paddingVertical: 8,
                     borderRadius: 16,
-                    backgroundColor: color.neutral._100 + 'bb',
+                    backgroundColor: transparentChatUI ? 'transparent' : color.neutral._100 + 'bb',
                 }}>
                 <View
                     style={{

@@ -38,6 +38,7 @@ const AppearanceSettings = () => {
     const textStyle = ChatStyle.useChatStyle()
     const [wide, setWide] = useMMKVBoolean(AppSettings.WideChatMode)
     const [alternate, setAlternate] = useMMKVBoolean(AppSettings.AlternatingChatMode)
+    const [transparentChatUI, setTransparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
     useEffect(() => {
         void setBackgroundColorAsync(color.neutral._100)
     }, [color.neutral._100])
@@ -95,6 +96,12 @@ const AppearanceSettings = () => {
                             description={t('settings.chatwindow.alternatePositionsDescription')}
                             value={alternate}
                             onChangeValue={setAlternate}
+                        />
+                        <ThemedSwitchRow
+                            label={t('settings.appearance.transparentChatUI')}
+                            description={t('settings.appearance.transparentChatUIDescription')}
+                            value={transparentChatUI}
+                            onChangeValue={setTransparentChatUI}
                         />
                     </View>
                     <View

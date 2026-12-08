@@ -31,6 +31,7 @@ export enum AppSettings {
     WideChatMode = 'settings-wide-chat-mode',
     AlternatingChatMode = 'settings-alternative-chat-mode',
     KeepAwake = 'settings-keep-awake',
+    TransparentChatUI = 'settings-transparent-chat-ui',
 }
 
 /**
@@ -69,4 +70,5 @@ export const AppSettingsDefault: Record<AppSettings, boolean> = {
     [AppSettings.WideChatMode]: false,
     [AppSettings.AlternatingChatMode]: false,
     [AppSettings.KeepAwake]: true,
+    [AppSettings.TransparentChatUI]: false,
 }

@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
 
 import TText from '@components/text/TText'
-import { useChatBubbleStyle } from '@lib/hooks/useChatBubbleStyle'
+import { useChatBubbleStyle, useChatComposerStyles } from '@lib/hooks/useChatBubbleStyle'
 import { useBackgroundStore } from '@lib/state/BackgroundImage'
 import { Characters } from '@lib/state/characters'
 import type { ChatMessage } from '@lib/state/chat'
-import { getContrastingColor, getShadowColor } from '@lib/theme/contrast'
+import { getContrastingColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { AppDirectory } from '@lib/utils/File'
 import ChatFrame from '@screens/ChatScreen/ChatWindow/ChatFrame'
@@ -49,6 +49,7 @@ const ChatAppearancePreview = ({
     const { color, spacing, borderRadius } = Theme.useTheme()
     const bubbleStyle = useChatBubbleStyle()
     const userBubbleStyle = useChatBubbleStyle(true)
+    const { containerStyle, inputBackgroundColor, iconBackdropColor } = useChatComposerStyles()
     const image = useBackgroundStore((state) => state.image)
     const characterName = Characters.useCharacterState((state) => state.card?.name)
     const characterImage = Characters.useCharacterState((state) => state.card?.background_image)
@@ -107,25 +108,16 @@ const ChatAppearancePreview = ({
                             </ChatFrame>
                         ))}
                         <View
-                            style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                columnGap: spacing.m,
-                                padding: spacing.sm,
-                                backgroundColor: color.neutral._100 + 'cc',
-                                borderWidth: 1,
-                                borderColor: color.neutral._200,
-                                borderRadius: 16,
-                                boxShadow: [
-                                    {
-                                        offsetX: 1,
-                                        offsetY: 1,
-                                        color: getShadowColor(color.shadow),
-                                        spreadDistance: 1,
-                                        blurRadius: 4,
-                                    },
-                                ],
-                            }}>
+                            style={[
+                                {
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    columnGap: spacing.m,
+                                    padding: spacing.sm,
+                                    borderRadius: 16,
+                                },
+                                containerStyle,
+                            ]}>
                             <AntDesign name="caret-up" size={24} color={color.text._400} />
                             <AntDesign
                                 name="paper-clip"
@@ -133,7 +125,7 @@ const ChatAppearancePreview = ({
                                 color={color.text._400}
                                 style={{
                                     padding: 6,
-                                    backgroundColor: color.neutral._200,
+                                    backgroundColor: iconBackdropColor,
                                     borderRadius: 16,
                                 }}
                             />
@@ -142,7 +134,7 @@ const ChatAppearancePreview = ({
                                     flex: 1,
                                     borderWidth: 2,
                                     borderColor: color.primary._300,
-                                    backgroundColor: color.neutral._100,
+                                    backgroundColor: inputBackgroundColor,
                                     borderRadius: borderRadius.l,
                                     padding: spacing.m,
                                 }}>

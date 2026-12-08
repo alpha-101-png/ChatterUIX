@@ -33,11 +33,12 @@ import { abortGeneration } from '@lib/engine/generation/runtime'
 import { submitMessage } from '@lib/engine/Inference'
 import { useActiveProvider } from '@lib/hooks/ActiveProvider'
 import { useUnfocusTextInput } from '@lib/hooks/UnfocusTextInput'
+import { useChatComposerStyles } from '@lib/hooks/useChatBubbleStyle'
 import { Chats } from '@lib/state/chat'
 import { useChatControlLayoutState } from '@lib/state/components/ChatControls'
 import { useChatInputTextStore } from '@lib/state/components/ChatInput'
 import { Logger } from '@lib/state/Logger'
-import { getContrastingColor, getShadowColor } from '@lib/theme/contrast'
+import { getContrastingColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 import ChatOptions from './ChatInputOptions'
@@ -53,6 +54,8 @@ const ChatInput = () => {
     const inputRef = useUnfocusTextInput()
     const { available: activeProvider, mode } = useActiveProvider()
     const { color, borderRadius, spacing } = Theme.useTheme()
+    const { transparent, containerStyle, inputBackgroundColor, iconBackdropColor } =
+        useChatComposerStyles()
     const [sendOnEnter] = useMMKVBoolean(AppSettings.SendOnEnter)
     const [attachments, setAttachments] = useState<Attachment[]>([])
     const [hideOptions, setHideOptions] = useState(false)
@@ -146,34 +149,25 @@ const ChatInput = () => {
                 setHeight(e.nativeEvent.layout.height)
             }}
             disabled={activeProvider}
-            style={{
-                position: 'absolute',
-                width: '98%',
-                alignSelf: 'center',
-                bottom: 4,
-                paddingVertical: spacing.sm,
-                paddingHorizontal: spacing.sm,
-                backgroundColor: color.neutral._100 + 'cc',
-                borderWidth: 1,
-                borderColor: color.neutral._200,
-                boxShadow: [
-                    {
-                        offsetX: 1,
-                        offsetY: 1,
-                        color: getShadowColor(color.shadow),
-                        spreadDistance: 1,
-                        blurRadius: 4,
-                    },
-                ],
-                borderRadius: 16,
-                rowGap: spacing.m,
-            }}>
+            style={[
+                {
+                    position: 'absolute',
+                    width: '98%',
+                    alignSelf: 'center',
+                    bottom: 4,
+                    paddingVertical: spacing.sm,
+                    paddingHorizontal: spacing.sm,
+                    borderRadius: 16,
+                    rowGap: spacing.m,
+                },
+                containerStyle,
+            ]}>
             <Animated.FlatList
                 itemLayoutAnimation={LinearTransition}
                 style={{
                     display: attachments.length > 0 ? 'flex' : 'none',
 
-                    backgroundColor: color.neutral._200,
+                    backgroundColor: transparent ? 'transparent' : color.neutral._200,
                     borderRadius: borderRadius.m,
                 }}
                 horizontal
@@ -255,6 +249,7 @@ const ChatInput = () => {
                     flexDirection: 'row',
                     alignItems: 'center',
                     columnGap: spacing.m,
+                    backgroundColor: transparent ? 'transparent' : undefined,
                 }}>
                 <Animated.View layout={XAxisOnlyTransition}>
                     {!hideOptions && (
@@ -274,7 +269,7 @@ const ChatInput = () => {
                                     iconStyle={{
                                         color: color.text._400,
                                         padding: 6,
-                                        backgroundColor: color.neutral._200,
+                                        backgroundColor: iconBackdropColor,
                                         borderRadius: 16,
                                         opacity: activeProvider ? 1 : 0.5,
                                     }}
@@ -328,7 +323,7 @@ const ChatInput = () => {
                                 viewStyle={{
                                     paddingHorizontal: 5,
                                     paddingVertical: 5,
-                                    backgroundColor: color.neutral._200,
+                                    backgroundColor: iconBackdropColor,
                                     borderRadius: 32,
                                 }}
                                 variant="tertiary"
@@ -343,7 +338,7 @@ const ChatInput = () => {
                     ref={inputRef}
                     style={{
                         color: color.text._100,
-                        backgroundColor: color.neutral._100,
+                        backgroundColor: inputBackgroundColor,
                         flex: 1,
                         borderWidth: 2,
                         borderColor: activeProvider ? color.primary._300 : color.primary._100,
@@ -386,7 +381,7 @@ const ChatInput = () => {
                         style={{
                             borderRadius: borderRadius.m,
                             backgroundColor: !activeProvider
-                                ? color.neutral._100
+                                ? inputBackgroundColor
                                 : isGenerating
                                   ? color.error._500
                                   : color.primary._500,

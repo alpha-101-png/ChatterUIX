@@ -8,6 +8,7 @@ import GuideTarget from '@components/guides/GuideTarget'
 import ContextMenu from '@components/views/ContextMenu'
 import ContextUsage from '@components/views/ContextUsage'
 import Drawer from '@components/views/Drawer'
+import { useChatComposerStyles } from '@lib/hooks/useChatBubbleStyle'
 import { Chats } from '@lib/state/chat'
 import { useSummaryPanelState } from '@lib/summaries/panelState'
 import { Theme } from '@lib/theme/ThemeManager'
@@ -104,12 +105,13 @@ export default ChatOptions
 
 const useStyles = () => {
     const { color } = Theme.useTheme()
+    const { iconBackdropColor } = useChatComposerStyles()
 
     return StyleSheet.create({
         optionsButton: {
             color: color.text._500,
             padding: 4,
-            backgroundColor: color.neutral._200,
+            backgroundColor: iconBackdropColor,
             borderRadius: 16,
         },
     })
