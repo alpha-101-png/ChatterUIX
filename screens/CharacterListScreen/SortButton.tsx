@@ -4,10 +4,12 @@ import { Pressable, StyleSheet, Text } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useShallow } from 'zustand/react/shallow'
 
+import { useSpringPress } from '@lib/animations/useSpringPress'
 import useAnimatedActiveColorStyle from '@lib/hooks/AnimatedActiveColorStyle'
 import { useCharacterSortStore } from '@lib/state/characters/sortStore'
 import type { CharacterSortBy } from '@lib/state/characters/types'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 type SortButtonProps = {
     sortBy: CharacterSortBy
@@ -17,6 +19,7 @@ type SortButtonProps = {
 const SortButton: React.FC<SortButtonProps> = ({ sortBy, label }) => {
     const styles = useStyles()
     const { color } = Theme.useTheme()
+    const springPress = useSpringPress()
     const { selectedSortBy, setSortBy, sortDirection, setSortDirection } = useCharacterSortStore(
         useShallow((state) => ({
             selectedSortBy: state.searchType,
@@ -34,9 +37,12 @@ const SortButton: React.FC<SortButtonProps> = ({ sortBy, label }) => {
         colorProp: 'backgroundColor',
     })
     return (
-        <Animated.View style={[styles.buttonContainer, animatedStyle]}>
+        <Animated.View style={[styles.buttonContainer, animatedStyle, springPress.animatedStyle]}>
             <Pressable
+                onPressIn={springPress.onPressIn}
+                onPressOut={springPress.onPressOut}
                 onPress={() => {
+                    triggerSelectionHaptic()
                     setSortDirection(
                         selectedSortBy !== sortBy || sortDirection === 'asc' ? 'desc' : 'asc'
                     )

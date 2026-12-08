@@ -1,8 +1,11 @@
 import AntDesign from '@react-native-vector-icons/ant-design/static'
 import { useTranslation } from 'react-i18next'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
+import Animated from 'react-native-reanimated'
 
 import ContextMenu from '@components/views/ContextMenu'
+import { useSpringPress } from '@lib/animations/useSpringPress'
+import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { Theme } from '@lib/theme/ThemeManager'
 
 export type FolderListingItem = {
@@ -32,6 +35,7 @@ const FolderListing: React.FC<FolderListingProps> = ({
     const { t } = useTranslation()
     const { color } = Theme.useTheme()
     const styles = useStyles()
+    const springPress = useSpringPress()
     const isCustomFolder = folder.id !== -1
 
     const rowContent = (
@@ -54,20 +58,29 @@ const FolderListing: React.FC<FolderListingProps> = ({
 
     if (!isCustomFolder) {
         return (
-            <Pressable
+            <AnimatedPressable
+                onPressIn={springPress.onPressIn}
+                onPressOut={springPress.onPressOut}
                 onPress={() => onPress(folder)}
-                style={({ pressed }) => [styles.container, pressed && styles.pressed]}>
+                style={[styles.container, springPress.animatedStyle]}>
                 {rowContent}
-            </Pressable>
+            </AnimatedPressable>
         )
     }
 
     return (
         <ContextMenu disabled={menuDisabled} placement="center">
-            <ContextMenu.Trigger onPress={() => onPress(folder)} longPress delayLongPress={300}>
-                <View pointerEvents="none" style={styles.container}>
+            <ContextMenu.Trigger
+                onPress={() => onPress(folder)}
+                onPressIn={springPress.onPressIn}
+                onPressOut={springPress.onPressOut}
+                longPress
+                delayLongPress={300}>
+                <Animated.View
+                    pointerEvents="none"
+                    style={[styles.container, springPress.animatedStyle]}>
                     {rowContent}
-                </View>
+                </Animated.View>
             </ContextMenu.Trigger>
             <ContextMenu.Body>
                 <ContextMenu.Button
@@ -120,9 +133,6 @@ const useStyles = () => {
             paddingVertical: spacing.m,
             paddingHorizontal: spacing.xl,
             columnGap: spacing.l,
-        },
-        pressed: {
-            opacity: 0.6,
         },
         icon: {
             color: color.primary._500,

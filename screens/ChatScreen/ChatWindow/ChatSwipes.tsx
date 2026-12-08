@@ -12,6 +12,7 @@ import { Chats } from '@lib/state/chat'
 import { chatSwipeControlBounds } from '@lib/state/components/chatControlBounds'
 import { useChatControlLayoutState } from '@lib/state/components/ChatControls'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 type SwipesProps = {
     isGenerating: boolean
@@ -79,7 +80,10 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
         if (!canGenerate) return
         if (currentIndex <= 0) return
         const newSwipeId = swipeIdList[currentIndex - 1]
-        if (newSwipeId) Chats.db.update.activeSwipe(newSwipeId)
+        if (newSwipeId) {
+            triggerSelectionHaptic()
+            Chats.db.update.activeSwipe(newSwipeId)
+        }
     }
 
     const handleSwipeRight = (message: string) => {
@@ -91,11 +95,15 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
                 message ? { sourceSwipeId: swipe.id } : {}
             )
             if (!newSwipe) return
+            triggerSelectionHaptic()
             if (message) continueResponse(newSwipe)
             else generateResponse(newSwipe.id)
         } else {
             const newSwipeId = swipeIdList[currentIndex + 1]
-            if (newSwipeId) Chats.db.update.activeSwipe(newSwipeId)
+            if (newSwipeId) {
+                triggerSelectionHaptic()
+                Chats.db.update.activeSwipe(newSwipeId)
+            }
         }
     }
 

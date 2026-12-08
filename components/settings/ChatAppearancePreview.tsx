@@ -11,6 +11,7 @@ import { Characters } from '@lib/state/characters'
 import type { ChatMessage } from '@lib/state/chat'
 import { getContrastingColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
+import { useChatFontFamily } from '@lib/utils/chatFont'
 import { AppDirectory } from '@lib/utils/File'
 import ChatFrame from '@screens/ChatScreen/ChatWindow/ChatFrame'
 import ChatText from '@screens/ChatScreen/ChatWindow/ChatText'
@@ -47,6 +48,7 @@ const ChatAppearancePreview = ({
 }) => {
     const { t } = useTranslation()
     const { color, spacing, borderRadius } = Theme.useTheme()
+    const chatFontFamily = useChatFontFamily()
     const bubbleStyle = useChatBubbleStyle()
     const userBubbleStyle = useChatBubbleStyle(true)
     const { containerStyle, inputBackgroundColor, iconBackdropColor } = useChatComposerStyles()
@@ -138,7 +140,13 @@ const ChatAppearancePreview = ({
                                     borderRadius: borderRadius.l,
                                     padding: spacing.m,
                                 }}>
-                                <TText color="700">{t('settings.appearance.previewInput')}</TText>
+                                <TText
+                                    color="700"
+                                    style={
+                                        chatFontFamily ? { fontFamily: chatFontFamily } : undefined
+                                    }>
+                                    {t('settings.appearance.previewInput')}
+                                </TText>
                             </View>
                             <View
                                 style={{

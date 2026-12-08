@@ -1,0 +1,507 @@
+import { getDocumentAsync } from 'expo-document-picker'
+import * as Font from 'expo-font'
+import { useRouter } from 'expo-router'
+import React, { act } from 'react'
+import { Platform, StyleSheet } from 'react-native'
+
+import ChatFontSettings from '../components/settings/ChatFontSettings'
+import ActiveConnectionPill, {
+    STATUS_DOT_ACTIVE,
+    STATUS_DOT_INACTIVE,
+} from '../components/views/SettingsDrawer/ActiveConnectionPill'
+import { AppDirectory } from '../lib/constants/directories'
+import { MarkdownStyle } from '../lib/markdown/Markdown'
+import { ChatStyle } from '../lib/state/ChatStyle'
+import {
+    importCustomFont,
+    loadSavedCustomFont,
+    removeCustomFont,
+    useCustomFontRuntime,
+} from '../lib/utils/chatFont'
+import {
+    cleanLocalModelFilename,
+    extractRemoteModelName,
+    getRemoteConnectionLabel,
+} from '../lib/utils/connectionDisplay'
+import { copyFile, deleteFile, fileExists, makeDirectory } from '../lib/utils/File'
+
+const mockRouterPush = jest.fn()
+const mockSetAppMode = jest.fn()
+let mockAppMode: 'local' | 'remote' = 'remote'
+let mockActiveConnection: any = undefined
+let mockActiveTemplate: any = undefined
+let mockLoadedModel: any = undefined
+let mockLastModel: any = undefined
+const mockMMKVMap = new Map<string, boolean | string>()
+
+jest.mock('expo-router', () => ({
+    useRouter: jest.fn(() => ({ push: mockRouterPush })),
+}))
+
+jest.mock('expo-document-picker', () => ({
+    getDocumentAsync: jest.fn(),
+}))
+
+jest.mock('expo-font', () => ({
+    loadAsync: jest.fn().mockResolvedValue(undefined),
+}))
+
+jest.mock('expo-haptics', () => ({
+    ImpactFeedbackStyle: { Light: 'light' },
+    selectionAsync: jest.fn().mockResolvedValue(undefined),
+    impactAsync: jest.fn().mockResolvedValue(undefined),
+}))
+
+jest.mock('i18next', () => ({
+    t: (key: string, defaultValue?: string) => defaultValue ?? key,
+}))
+
+jest.mock('react-i18next', () => ({
+    useTranslation: () => ({
+        t: (key: string, defaultValue?: string) => defaultValue ?? key,
+    }),
+}))
+
+jest.mock('../lib/storage/MMKV', () => ({
+    mmkv: {
+        getBoolean: (key: string) => {
+            const v = mockMMKVMap.get(key)
+            return typeof v === 'boolean' ? v : undefined
+        },
+        getString: (key: string) => {
+            const v = mockMMKVMap.get(key)
+            return typeof v === 'string' ? v : undefined
+        },
+        set: (key: string, value: boolean | string) => mockMMKVMap.set(key, value),
+        remove: (key: string) => mockMMKVMap.delete(key),
+    },
+    createMMKVStorage: () => ({
+        getItem: () => null,
+        setItem: jest.fn(),
+        removeItem: jest.fn(),
+    }),
+}))
+
+jest.mock('../lib/utils/File', () => ({
+    AppDirectory: { Fonts: 'file:///docs/fonts/', Assets: 'file:///docs/appAssets/' },
+    copyFile: jest.fn().mockResolvedValue(true),
+    deleteFile: jest.fn().mockReturnValue(true),
+    fileExists: jest.fn().mockReturnValue(true),
+    makeDirectory: jest.fn().mockResolvedValue(undefined),
+}))
+
+jest.mock('../lib/state/Logger', () => ({
+    Logger: {
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+        infoToast: jest.fn(),
+        errorToast: jest.fn(),
+    },
+}))
+
+jest.mock('../lib/state/AppMode', () => ({
+    useAppModeStore: (
+        selector: (s: { appMode: 'local' | 'remote'; setAppMode: jest.Mock }) => unknown
+    ) => selector({ appMode: mockAppMode, setAppMode: mockSetAppMode }),
+}))
+
+jest.mock('../lib/hooks/ActiveConnection', () => ({
+    useActiveConnection: () => ({
+        activeConnection: mockActiveConnection,
+        activeTemplate: mockActiveTemplate,
+    }),
+}))
+
+jest.mock('../lib/engine/Local/LlamaLocal', () => ({
+    Llama: {
+        useLlamaModelStore: (selector: (s: { model?: unknown }) => unknown) =>
+            selector({ model: mockLoadedModel }),
+        useLlamaPreferencesStore: (selector: (s: { lastModel?: unknown }) => unknown) =>
+            selector({ lastModel: mockLastModel }),
+    },
+}))
+
+jest.mock('../lib/components/AnimatedComponents', () => ({
+    AnimatedPressable: (props: object) =>
+        require('react').createElement('AnimatedPressable', props),
+}))
+
+jest.mock('react-native-reanimated', () => {
+    const ReactModule = require('react')
+    return {
+        __esModule: true,
+        default: {
+            View: (props: object) => ReactModule.createElement('AnimatedView', props),
+        },
+        useSharedValue: (value: unknown) => ({ value, set: jest.fn() }),
+        useAnimatedStyle: (fn: () => unknown) => fn(),
+        withSpring: (value: unknown) => value,
+    }
+})
+
+jest.mock('@react-native-vector-icons/ant-design/static', () => ({
+    __esModule: true,
+    default: (props: object) => require('react').createElement('AntDesign', props),
+}))
+
+jest.mock('../components/buttons/ThemedButton', () => ({
+    __esModule: true,
+    default: (props: object) => require('react').createElement('ThemedButton', props),
+}))
+
+jest.mock('../components/text/SectionTitle', () => ({
+    __esModule: true,
+    default: ({ children }: { children?: React.ReactNode }) =>
+        require('react').createElement('SectionTitle', null, children),
+}))
+
+jest.mock('../components/text/TText', () => ({
+    __esModule: true,
+    default: ({ children, ...props }: { children?: React.ReactNode }) =>
+        require('react').createElement('TText', props, children),
+}))
+
+jest.mock('../lib/theme/ThemeManager', () => {
+    const themeColor = {
+        name: 'Test Dark',
+        mode: 'dark',
+        shadow: { color: '#000000', opacity: 0.4 },
+        primary: { _100: '#334477', _300: '#4455aa', _500: '#5566ff', _800: '#3344cc' },
+        neutral: { _100: '#111111', _200: '#222222', _300: '#333333', _400: '#444444' },
+        text: {
+            _100: '#ffffff',
+            _200: '#eeeeee',
+            _400: '#aaaaaa',
+            _500: '#888888',
+            _700: '#666666',
+        },
+        error: { _500: '#dd3333' },
+        chat: {
+            text: '#ffffff',
+            metadata: '#aaaaaa',
+            user: { background: '#222244', border: '#444466' },
+            character: { background: '#181818', border: '#383838' },
+            markdown: {
+                quote: '#eeddcc',
+                emphasis: '#dddddd',
+                blockquote: { background: '#222222', border: '#555555', text: '#cccccc' },
+                inlineCode: { text: '#ffffff', background: '#2a2a2a' },
+                codeBlock: {
+                    text: '#ffffff',
+                    background: '#1e1e1e',
+                    headerBackground: '#2b2b2b',
+                    headerText: '#cccccc',
+                },
+                table: {
+                    border: '#444444',
+                    headerBackground: '#252525',
+                    background: '#1b1b1b',
+                },
+                link: '#66aaff',
+            },
+        },
+    }
+    return {
+        Theme: {
+            useTheme: () => ({
+                color: themeColor,
+                spacing: { s: 4, sm: 6, m: 8, l: 12, xl: 16 },
+                borderRadius: { m: 8, l: 12, xl: 16 },
+                fontSize: { s: 12, m: 14, l: 16 },
+            }),
+        },
+    }
+})
+
+jest.mock('expo-clipboard', () => ({
+    setStringAsync: jest.fn().mockResolvedValue(undefined),
+}))
+
+jest.mock('expo-image', () => ({
+    Image: (props: object) => require('react').createElement('ExpoImage', props),
+}))
+
+jest.mock('ratex-react-native', () => ({
+    RaTeXView: (props: object) => require('react').createElement('RaTeXView', props),
+}))
+
+const { create } = require('react-test-renderer')
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+beforeEach(() => {
+    jest.clearAllMocks()
+    mockMMKVMap.clear()
+    mockAppMode = 'remote'
+    mockActiveConnection = undefined
+    mockActiveTemplate = undefined
+    mockLoadedModel = undefined
+    mockLastModel = undefined
+    useCustomFontRuntime.setState({ customFontLoaded: false })
+    ChatStyle.useChatStyle.setState({
+        textWeight: 'normal',
+        fontSize: 'm',
+        chatFontPreset: 'default',
+        customFontFilename: null,
+        customFontDisplayName: null,
+    })
+    jest.mocked(fileExists).mockReturnValue(true)
+    jest.mocked(copyFile).mockResolvedValue(true)
+    jest.mocked(Font.loadAsync).mockResolvedValue(undefined)
+})
+
+describe('connectionDisplay helpers and ActiveConnectionPill', () => {
+    test('extracts remote model names across strings, objects, and arrays and cleans local GGUF paths', () => {
+        expect(extractRemoteModelName('deepseek-chat')).toBe('deepseek-chat')
+        expect(extractRemoteModelName({ id: 'gpt-4o' }, 'id')).toBe('gpt-4o')
+        expect(extractRemoteModelName([{ name: 'model-a' }, { name: 'model-b' }], 'name')).toBe(
+            'model-a, model-b'
+        )
+
+        expect(
+            getRemoteConnectionLabel(
+                {
+                    id: 1,
+                    friendlyName: 'OpenRouter',
+                    configName: 'OpenAI',
+                    model: { id: 'deepseek-chat' },
+                    endpoint: '',
+                    modelEndpoint: '',
+                    prefill: '',
+                    firstMessage: '',
+                    key: '',
+                },
+                {
+                    version: 1,
+                    name: 'OpenAI',
+                    model: {
+                        useModelContextLength: true,
+                        nameParser: 'id',
+                        contextSizeParser: '',
+                        modelListParser: '',
+                    },
+                } as any
+            )
+        ).toBe('OpenRouter • deepseek-chat')
+
+        expect(
+            cleanLocalModelFilename({
+                file: '',
+                file_path: 'file:///storage/emulated/0/models/Qwen2.5-7B-Q4_K_M.gguf',
+                name: 'N/A',
+            })
+        ).toBe('Qwen2.5-7B-Q4_K_M.gguf')
+        expect(
+            cleanLocalModelFilename({
+                file: 'folder/My%20Model.gguf',
+                file_path: '',
+                name: 'My Model',
+            })
+        ).toBe('My Model.gguf')
+    })
+
+    test('ActiveConnectionPill displays active/empty states and routes to connections or models', () => {
+        mockAppMode = 'remote'
+        mockActiveConnection = {
+            id: 1,
+            friendlyName: 'OpenRouter',
+            configName: 'OpenAI',
+            model: 'deepseek-chat',
+        }
+        let renderer: any
+        act(() => {
+            renderer = create(<ActiveConnectionPill />)
+        })
+
+        const pill = renderer.root.findByType('AnimatedPressable')
+        const dot = pill.findAllByType('View')[0]
+        const text = pill.findByType('Text')
+        expect(StyleSheet.flatten(pill.props.style).borderRadius).toBe(999)
+        expect(StyleSheet.flatten(dot.props.style).backgroundColor).toBe(STATUS_DOT_ACTIVE)
+        expect(text.props.children).toBe('OpenRouter • deepseek-chat')
+        expect(text.props.numberOfLines).toBe(1)
+        expect(text.props.ellipsizeMode).toBe('tail')
+        pill.props.onPress()
+        expect(mockRouterPush).toHaveBeenCalledWith('/connections')
+
+        // Remote unconfigured -> amber dot
+        mockActiveConnection = undefined
+        act(() => {
+            renderer.update(<ActiveConnectionPill />)
+        })
+        expect(
+            StyleSheet.flatten(
+                renderer.root.findByType('AnimatedPressable').findAllByType('View')[0].props.style
+            ).backgroundColor
+        ).toBe(STATUS_DOT_INACTIVE)
+        expect(renderer.root.findByType('Text').props.children).toBe('No Remote Connection')
+
+        // Local configured -> green dot + cleaned filename -> navigates to /models
+        mockAppMode = 'local'
+        mockLoadedModel = {
+            file: 'dir/sub/Llama-3.2-3B-Q4.gguf',
+            file_path: 'file:///docs/models/Llama-3.2-3B-Q4.gguf',
+            name: 'Llama 3.2',
+        }
+        act(() => {
+            renderer.update(<ActiveConnectionPill />)
+        })
+        expect(
+            StyleSheet.flatten(
+                renderer.root.findByType('AnimatedPressable').findAllByType('View')[0].props.style
+            ).backgroundColor
+        ).toBe(STATUS_DOT_ACTIVE)
+        expect(renderer.root.findByType('Text').props.children).toBe('Llama-3.2-3B-Q4.gguf')
+        renderer.root.findByType('AnimatedPressable').props.onPress()
+        expect(mockRouterPush).toHaveBeenCalledWith('/models')
+
+        // Local empty -> amber dot + No Local Model Selected
+        mockLoadedModel = undefined
+        mockLastModel = undefined
+        act(() => {
+            renderer.update(<ActiveConnectionPill />)
+        })
+        expect(
+            StyleSheet.flatten(
+                renderer.root.findByType('AnimatedPressable').findAllByType('View')[0].props.style
+            ).backgroundColor
+        ).toBe(STATUS_DOT_INACTIVE)
+        expect(renderer.root.findByType('Text').props.children).toBe('No Local Model Selected')
+
+        expect(useRouter).toHaveBeenCalled()
+        act(() => renderer.unmount())
+    })
+})
+
+describe('Chat Font presets, custom font import/startup, and Markdown styling', () => {
+    test('imports a .ttf font file, loads ChatterUIXCustomFont, activates custom preset, and supports removal', async () => {
+        jest.mocked(getDocumentAsync).mockResolvedValueOnce({
+            canceled: false,
+            assets: [
+                {
+                    name: 'Lora-Regular.ttf',
+                    uri: 'file:///cache/Lora-Regular.ttf',
+                    mimeType: 'font/ttf',
+                    lastModified: 1,
+                },
+            ],
+        })
+
+        const ok = await importCustomFont()
+        expect(ok).toBe(true)
+        expect(makeDirectory).toHaveBeenCalledWith(AppDirectory.Fonts)
+        expect(copyFile).toHaveBeenCalledWith({
+            from: 'file:///cache/Lora-Regular.ttf',
+            to: `${AppDirectory.Fonts}custom-chat-font.ttf`,
+        })
+        expect(Font.loadAsync).toHaveBeenCalledWith({
+            ChatterUIXCustomFont: `${AppDirectory.Fonts}custom-chat-font.ttf`,
+        })
+        expect(ChatStyle.useChatStyle.getState().chatFontPreset).toBe('custom')
+        expect(ChatStyle.useChatStyle.getState().customFontFilename).toBe('custom-chat-font.ttf')
+        expect(ChatStyle.useChatStyle.getState().customFontDisplayName).toBe('Lora-Regular.ttf')
+        expect(useCustomFontRuntime.getState().customFontLoaded).toBe(true)
+
+        removeCustomFont()
+        expect(deleteFile).toHaveBeenCalledWith(`${AppDirectory.Fonts}custom-chat-font.ttf`)
+        expect(ChatStyle.useChatStyle.getState().chatFontPreset).toBe('default')
+        expect(ChatStyle.useChatStyle.getState().customFontFilename).toBeNull()
+        expect(useCustomFontRuntime.getState().customFontLoaded).toBe(false)
+    })
+
+    test('loadSavedCustomFont loads saved font on startup and falls back to default when missing', async () => {
+        ChatStyle.useChatStyle.setState({
+            chatFontPreset: 'custom',
+            customFontFilename: 'custom-chat-font.otf',
+            customFontDisplayName: 'Story.otf',
+        })
+        jest.mocked(fileExists).mockReturnValueOnce(true)
+        expect(await loadSavedCustomFont()).toBe(true)
+        expect(Font.loadAsync).toHaveBeenCalledWith({
+            ChatterUIXCustomFont: `${AppDirectory.Fonts}custom-chat-font.otf`,
+        })
+        expect(useCustomFontRuntime.getState().customFontLoaded).toBe(true)
+
+        // Missing on disk -> graceful fallback to 'default'
+        jest.mocked(fileExists).mockReturnValueOnce(false)
+        expect(await loadSavedCustomFont()).toBe(false)
+        expect(ChatStyle.useChatStyle.getState().chatFontPreset).toBe('default')
+        expect(ChatStyle.useChatStyle.getState().customFontFilename).toBeNull()
+        expect(useCustomFontRuntime.getState().customFontLoaded).toBe(false)
+    })
+
+    test('MarkdownStyle applies active chat font to prose/headings/emphasis while keeping code monospace', () => {
+        ChatStyle.useChatStyle.setState({
+            chatFontPreset: 'serif',
+        })
+        let capturedStyle: any
+        const Probe = () => {
+            capturedStyle = MarkdownStyle.useMarkdownStyle()
+            return null
+        }
+
+        let renderer: any
+        act(() => {
+            renderer = create(<Probe />)
+        })
+
+        const expectedSerif = Platform.OS === 'ios' ? 'Georgia' : 'serif'
+        const expectedCodeMono = Platform.OS === 'ios' ? 'Courier' : 'monospace'
+        expect(StyleSheet.flatten(capturedStyle.paragraph).fontFamily).toBe(expectedSerif)
+        expect(StyleSheet.flatten(capturedStyle.heading1).fontFamily).toBe(expectedSerif)
+        expect(StyleSheet.flatten(capturedStyle.strong).fontFamily).toBe(expectedSerif)
+        expect(StyleSheet.flatten(capturedStyle.em).fontFamily).toBe(expectedSerif)
+        expect(StyleSheet.flatten(capturedStyle.code_inline).fontFamily).toBe(expectedCodeMono)
+        expect(StyleSheet.flatten(capturedStyle.code_block).fontFamily).toBe(expectedCodeMono)
+        expect(StyleSheet.flatten(capturedStyle.fence).fontFamily).toBe(expectedCodeMono)
+
+        // Activate loaded custom font
+        act(() => {
+            useCustomFontRuntime.setState({ customFontLoaded: true })
+            ChatStyle.useChatStyle.setState({
+                chatFontPreset: 'custom',
+                customFontFilename: 'custom-chat-font.ttf',
+            })
+        })
+        expect(StyleSheet.flatten(capturedStyle.paragraph).fontFamily).toBe('ChatterUIXCustomFont')
+        expect(StyleSheet.flatten(capturedStyle.code_inline).fontFamily).toBe(expectedCodeMono)
+
+        act(() => renderer.unmount())
+    })
+
+    test('ChatFontSettings renders presets, custom filename with Remove button, and live preview in active font', () => {
+        ChatStyle.useChatStyle.setState({
+            chatFontPreset: 'mono',
+            customFontFilename: 'custom-chat-font.ttf',
+            customFontDisplayName: 'JetBrainsMono.ttf',
+        })
+
+        let renderer: any
+        act(() => {
+            renderer = create(<ChatFontSettings />)
+        })
+
+        const textNodes = renderer.root.findAllByType('Text').map((n: any) => n.props.children)
+        expect(textNodes).toContain('Default')
+        expect(textNodes).toContain('Modern Sans')
+        expect(textNodes).toContain('Storybook Serif')
+        expect(textNodes).toContain('Compact Mono')
+        expect(textNodes).toContain('Custom Font')
+        expect(textNodes).toContain('JetBrainsMono.ttf')
+
+        const buttons = renderer.root.findAllByType('ThemedButton')
+        expect(buttons.some((b: any) => b.props.label === 'Import Font File (.ttf / .otf)')).toBe(
+            true
+        )
+        const removeButton = buttons.find((b: any) => b.props.label === 'Remove')
+        expect(removeButton).toBeDefined()
+
+        const expectedMono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
+        const sampleNode = renderer.root.findByProps({
+            children: '“Every word carries its own rhythm—even across late-night stories.”',
+        })
+        expect(StyleSheet.flatten(sampleNode.props.style).fontFamily).toBe(expectedMono)
+
+        act(() => renderer.unmount())
+    })
+})

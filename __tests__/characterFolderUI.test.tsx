@@ -96,6 +96,23 @@ jest.mock('../screens/CharacterListScreen/CharacterListingTags', () => ({
     default: () => null,
 }))
 
+jest.mock('react-native-reanimated', () => {
+    const ReactModule = require('react')
+    return {
+        __esModule: true,
+        default: {
+            View: (props: object) => ReactModule.createElement('AnimatedView', props),
+        },
+        useSharedValue: (value: unknown) => ({ value, set: jest.fn() }),
+        useAnimatedStyle: (fn: () => unknown) => fn(),
+        withSpring: (value: unknown) => value,
+    }
+})
+
+jest.mock('../lib/components/AnimatedComponents', () => ({
+    AnimatedPressable: (props: object) => require('react').createElement('AnimatedPressable', props),
+}))
+
 const { create } = require('react-test-renderer')
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 

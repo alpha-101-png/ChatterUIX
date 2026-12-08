@@ -3,7 +3,7 @@ import { count, eq, notInArray } from 'drizzle-orm'
 import { useFocusEffect } from 'expo-router'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native'
+import { BackHandler, StyleSheet, Text, View } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated'
 import { useShallow } from 'zustand/react/shallow'
@@ -14,6 +14,8 @@ import ThemedTextInput from '@components/input/ThemedTextInput'
 import { useBottomSheetRef } from '@components/views/BottomSheet'
 import { db } from '@db/db'
 import { characterTags, tags } from '@db/schema'
+import { useSpringPress } from '@lib/animations/useSpringPress'
+import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { AppSettings } from '@lib/constants/appSettings'
 import { useLiveQueryAsync } from '@lib/hooks/liveQuery'
 import { Characters } from '@lib/state/characters'
@@ -22,6 +24,7 @@ import { useCharacterSortStore } from '@lib/state/characters/sortStore'
 import { Logger } from '@lib/state/Logger'
 import { TagHider } from '@lib/state/TagHider'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 import FolderManagerSheet from './FolderManagerSheet'
 import SortButton from './SortButton'
@@ -34,6 +37,7 @@ const CharacterListHeader: React.FC<CharacterListHeaderProps> = ({ resultLength 
     const { t } = useTranslation()
     const { color } = Theme.useTheme()
     const folderManagerRef = useBottomSheetRef()
+    const foldersPillSpring = useSpringPress()
 
     const [useTagHider, setUseTagHider] = useMMKVBoolean(AppSettings.UseTagHider)
     const {
@@ -130,14 +134,19 @@ const CharacterListHeader: React.FC<CharacterListHeaderProps> = ({ resultLength 
                     columnGap: 8,
                 }}>
                 {/* "Folders" pill — always shown, tapping resets to root */}
-                <Pressable
-                    onPress={() => setCurrentFolder(undefined)}
-                    style={({ pressed }) => [
+                <AnimatedPressable
+                    onPressIn={foldersPillSpring.onPressIn}
+                    onPressOut={foldersPillSpring.onPressOut}
+                    onPress={() => {
+                        if (!isRoot) triggerSelectionHaptic()
+                        setCurrentFolder(undefined)
+                    }}
+                    style={[
                         styles.pill,
                         {
                             backgroundColor: isRoot ? color.primary._500 : color.neutral._200,
-                            opacity: pressed ? 0.7 : 1,
                         },
+                        foldersPillSpring.animatedStyle,
                     ]}>
                     <Text
                         style={[
@@ -148,7 +157,7 @@ const CharacterListHeader: React.FC<CharacterListHeaderProps> = ({ resultLength 
                         ]}>
                         {t('character.folders.folders', 'Folders')}
                     </Text>
-                </Pressable>
+                </AnimatedPressable>
 
                 {/* Current folder / Ungrouped crumb */}
                 {isInsideFolder && currentFolderLabel !== '' && (

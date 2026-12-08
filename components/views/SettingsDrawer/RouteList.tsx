@@ -2,14 +2,17 @@ import AntDesign, { AntDesignIconName } from '@react-native-vector-icons/ant-des
 import { Href, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import Animated, { Easing, FadeInUp, SlideInLeft } from 'react-native-reanimated'
 
 import { EdgeFadeFlatList } from '@components/views/EdgeFade'
+import { useSpringPress } from '@lib/animations/useSpringPress'
+import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { AppSettings } from '@lib/constants/appSettings'
 import { useAppMode } from '@lib/state/AppMode'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 type ButtonData = {
     name: string
@@ -27,6 +30,7 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
     const router = useRouter()
     const [expanded, setExpanded] = useState(false)
     const { color } = Theme.useTheme()
+    const springPress = useSpringPress()
 
     return (
         <Animated.View
@@ -34,9 +38,12 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
             entering={SlideInLeft.duration(500 + index * 30)
                 .withInitialValues({ originX: index * -150 + -400 })
                 .easing(Easing.out(Easing.exp))}>
-            <TouchableOpacity
-                style={styles.largeButton}
+            <AnimatedPressable
+                onPressIn={springPress.onPressIn}
+                onPressOut={springPress.onPressOut}
+                style={[styles.largeButton, springPress.animatedStyle]}
                 onPress={() => {
+                    triggerSelectionHaptic()
                     if (Array.isArray(item.path)) setExpanded(!expanded)
                     else router.push(item.path)
                 }}>
@@ -52,7 +59,7 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
                         color={color.text._400}
                     />
                 )}
-            </TouchableOpacity>
+            </AnimatedPressable>
             {Array.isArray(item.path) && expanded && (
                 <View>
                     {item.path.map((subitem, index) => (

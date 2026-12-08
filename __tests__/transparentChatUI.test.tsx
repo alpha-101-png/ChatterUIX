@@ -87,9 +87,13 @@ jest.mock('react-native-reanimated', () => {
         },
         BounceIn: {},
         FadeIn: { duration: jest.fn() },
+        FadeInDown: { duration: jest.fn(() => ({ springify: jest.fn(() => ({ damping: jest.fn(() => ({ stiffness: jest.fn() })) })) })) },
         FadeOut: { duration: jest.fn() },
         LinearTransition: {},
         ZoomOut: { duration: jest.fn() },
+        useSharedValue: (value: unknown) => ({ value, set: jest.fn() }),
+        useAnimatedStyle: (fn: () => unknown) => fn(),
+        withSpring: (value: unknown) => value,
     }
 })
 

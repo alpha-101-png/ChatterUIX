@@ -1,5 +1,7 @@
 {
     "appMode.options.local": "本地",
     "appMode.options.remote": "远程",
-    "appMode.title": "应用模式"
+    "appMode.title": "应用模式",
+    "appMode.connectionPill.noRemoteConnection": "无远程连接",
+    "appMode.connectionPill.noLocalModel": "未选择本地模型"
 }

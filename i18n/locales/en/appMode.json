@@ -1,5 +1,7 @@
 {
     "appMode.options.local": "Local",
     "appMode.options.remote": "Remote",
-    "appMode.title": "App Mode"
+    "appMode.title": "App Mode",
+    "appMode.connectionPill.noRemoteConnection": "No Remote Connection",
+    "appMode.connectionPill.noLocalModel": "No Local Model Selected"
 }

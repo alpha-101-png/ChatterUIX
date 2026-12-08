@@ -8,11 +8,12 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import HorizontalSelector from '@components/input/HorizontalSelector'
 import ThemedSwitchRow from '@components/input/ThemedSwitchRow'
 import ChatAppearancePreview from '@components/settings/ChatAppearancePreview'
+import ChatFontSettings from '@components/settings/ChatFontSettings'
 import ThemePicker, { type ThemeTarget } from '@components/settings/ThemePicker'
 import SectionTitle from '@components/text/SectionTitle'
 import TText from '@components/text/TText'
 import HeaderTitle from '@components/views/HeaderTitle'
-import { AppSettings } from '@lib/constants/appSettings'
+import { AppSettings, AppSettingsDefault } from '@lib/constants/appSettings'
 import { Characters } from '@lib/state/characters'
 import { ChatStyle } from '@lib/state/ChatStyle'
 import { Theme, ThemePreview } from '@lib/theme/ThemeManager'
@@ -39,6 +40,9 @@ const AppearanceSettings = () => {
     const [wide, setWide] = useMMKVBoolean(AppSettings.WideChatMode)
     const [alternate, setAlternate] = useMMKVBoolean(AppSettings.AlternatingChatMode)
     const [transparentChatUI, setTransparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
+    const [hapticFeedbackEnabled, setHapticFeedbackEnabled] = useMMKVBoolean(
+        AppSettings.HapticFeedbackEnabled
+    )
     useEffect(() => {
         void setBackgroundColorAsync(color.neutral._100)
     }, [color.neutral._100])
@@ -85,6 +89,7 @@ const AppearanceSettings = () => {
                             selected={textStyle.textWeight}
                             onPress={textStyle.setTextWeight}
                         />
+                        <ChatFontSettings />
                         <ThemedSwitchRow
                             label={t('settings.chatwindow.wideChat')}
                             description={t('settings.chatwindow.wideChatDescription')}
@@ -102,6 +107,18 @@ const AppearanceSettings = () => {
                             description={t('settings.appearance.transparentChatUIDescription')}
                             value={transparentChatUI}
                             onChangeValue={setTransparentChatUI}
+                        />
+                        <ThemedSwitchRow
+                            label={t('settings.appearance.hapticFeedback', 'Haptic Feedback')}
+                            description={t(
+                                'settings.appearance.hapticFeedbackDescription',
+                                'Provide subtle tactile feedback when toggling switches, navigating, and sending messages.'
+                            )}
+                            value={
+                                hapticFeedbackEnabled ??
+                                AppSettingsDefault[AppSettings.HapticFeedbackEnabled]
+                            }
+                            onChangeValue={setHapticFeedbackEnabled}
                         />
                     </View>
                     <View

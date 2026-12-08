@@ -8,7 +8,7 @@ import { Llama } from '@lib/engine/Local/LlamaLocal'
 import { Storage } from '@lib/constants/storageKeys'
 import { createMMKVStorage } from '@lib/storage/MMKV'
 
-type AppMode = 'local' | 'remote'
+export type AppMode = 'local' | 'remote'
 
 type AppModeStateProps = {
     appMode: AppMode

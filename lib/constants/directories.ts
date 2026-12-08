@@ -6,6 +6,7 @@ export const AppDirectory = {
     CharacterPath: `${Paths.document.uri}characters/`,
     Assets: `${Paths.document.uri}appAssets/`,
     Attachments: `${Paths.document.uri}attachments/`,
+    Fonts: `${Paths.document.uri}fonts/`,
 }
 
 export const tokenizerFilename = 'llama3tokenizer.gguf'

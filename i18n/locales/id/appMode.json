@@ -1,5 +1,7 @@
 {
     "appMode.options.local": "Lokal",
     "appMode.options.remote": "Jarak Jauh",
-    "appMode.title": "Mode Aplikasi"
+    "appMode.title": "Mode Aplikasi",
+    "appMode.connectionPill.noRemoteConnection": "Tidak Ada Koneksi Jarak Jauh",
+    "appMode.connectionPill.noLocalModel": "Tidak Ada Model Lokal Dipilih"
 }

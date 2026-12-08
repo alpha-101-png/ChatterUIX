@@ -2,6 +2,7 @@ import React from 'react'
 import { Switch, Text, View } from 'react-native'
 
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 interface ThemedSwitchProps {
     disabled?: boolean
@@ -31,7 +32,10 @@ const ThemedSwitch: React.FC<ThemedSwitchProps> = ({
                     }}
                     thumbColor={value ? color.primary._500 : color.neutral._400}
                     ios_backgroundColor={color.neutral._300}
-                    onValueChange={onChangeValue}
+                    onValueChange={(nextValue) => {
+                        onChangeValue(nextValue)
+                        triggerSelectionHaptic()
+                    }}
                     value={value}
                 />
                 {label && (

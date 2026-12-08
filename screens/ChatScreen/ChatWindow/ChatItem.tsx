@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native'
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated'
+import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated'
 
 import { useChatGenerating } from '@lib/engine/generation/hooks'
 import { useLiveQuerySync } from '@lib/hooks/liveQuery'
@@ -8,11 +8,14 @@ import { Chats } from '@lib/state/chat'
 import ChatBubble from './ChatBubble'
 import ChatFrame from './ChatFrame'
 
+const NEW_MESSAGE_ENTRANCE = FadeInDown.duration(260).springify().damping(18).stiffness(240)
+
 type ChatItemProps = {
     index: number
     entryId: number
     isLastMessage: boolean
     isGreeting: boolean
+    animateEntrance?: boolean
 }
 
 type ChatItemBodyProps = ChatItemProps & { entrySwipeIds: number[] }
@@ -36,6 +39,7 @@ const ChatItemBody: React.FC<ChatItemBodyProps> = ({
     index,
     isLastMessage,
     isGreeting,
+    animateEntrance = false,
     entryId,
     entrySwipeIds,
     ...rest
@@ -59,7 +63,6 @@ const ChatItemBody: React.FC<ChatItemBodyProps> = ({
             {...rest}
             layout={LinearTransition.duration(250).springify().mass(0.3).damping(20).stiffness(300)}
             exiting={FadeOut.duration(150)}
-            entering={FadeIn.duration(250)}
             style={[
                 styles.chatItem,
                 {
@@ -68,19 +71,21 @@ const ChatItemBody: React.FC<ChatItemBodyProps> = ({
                     flexDirection: 'column-reverse',
                 },
             ]}>
-            <ChatFrame
-                index={index}
-                isGenerating={isGenerating}
-                isLast={isLastMessage}
-                entry={entry}>
-                <ChatBubble
-                    isGenerating={isGenerating}
-                    entry={entry}
+            <Animated.View entering={animateEntrance ? NEW_MESSAGE_ENTRANCE : undefined}>
+                <ChatFrame
                     index={index}
-                    isLastMessage={isLastMessage}
-                    isGreeting={isGreeting}
-                />
-            </ChatFrame>
+                    isGenerating={isGenerating}
+                    isLast={isLastMessage}
+                    entry={entry}>
+                    <ChatBubble
+                        isGenerating={isGenerating}
+                        entry={entry}
+                        index={index}
+                        isLastMessage={isLastMessage}
+                        isGreeting={isGreeting}
+                    />
+                </ChatFrame>
+            </Animated.View>
         </Animated.View>
     )
 }

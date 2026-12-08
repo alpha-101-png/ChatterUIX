@@ -65,5 +65,13 @@
     "summary.inputCoverage": "{{count}} ringkasan sumber",
     "summary.previous": "Ringkasan sebelumnya",
     "summary.current": "Ringkasan saat ini",
-    "summary.compressionFallback": "Sampai draf ini diselesaikan, balasan menggunakan ringkasan yang diterima dan riwayat yang masih muat."
+    "summary.compressionFallback": "Sampai draf ini diselesaikan, balasan menggunakan ringkasan yang diterima dan riwayat yang masih muat.",
+    "summary.retainCount": "Biarkan Pesan Terbaru Tidak Diringkas",
+    "summary.retainCountDescription": "{{count}} pesan terbaru tetap utuh di Pesan Aktif alih-alih dipadatkan ke dalam ringkasan.",
+    "summary.retainCountDescription_one": "{{count}} pesan terbaru tetap utuh di Pesan Aktif alih-alih dipadatkan ke dalam ringkasan.",
+    "summary.retainCountDescription_other": "{{count}} pesan terbaru tetap utuh di Pesan Aktif alih-alih dipadatkan ke dalam ringkasan.",
+    "summary.notEnoughOlderMessages": "Belum cukup pesan lama untuk diringkas. {{count}} pesan terbaru tetap tidak diringkas.",
+    "summary.notEnoughOlderMessages_one": "Belum cukup pesan lama untuk diringkas. {{count}} pesan terbaru tetap tidak diringkas.",
+    "summary.notEnoughOlderMessages_other": "Belum cukup pesan lama untuk diringkas. {{count}} pesan terbaru tetap tidak diringkas.",
+    "summary.notEnoughHistory": "Belum cukup pesan lama untuk diringkas."
 }

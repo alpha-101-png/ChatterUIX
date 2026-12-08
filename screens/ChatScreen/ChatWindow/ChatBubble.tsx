@@ -11,6 +11,7 @@ import { useAppMode } from '@lib/state/AppMode'
 import { ChatMessage } from '@lib/state/chat'
 import { useChatActionsState } from '@lib/state/components/ChatControls'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerLightImpactHaptic } from '@lib/utils/haptics'
 
 import { useMessageActionAnchor } from './ChatActionAnchor'
 import ChatAttachments from './ChatAttachments'
@@ -78,6 +79,9 @@ const ChatBubble: React.FC<ChatTextProps> = ({
             ) {
                 return
             }
+        }
+        if (!isGenerating) {
+            triggerLightImpactHaptic()
         }
         setShowOptions(isGenerating ? undefined : entry.id, entry)
     }

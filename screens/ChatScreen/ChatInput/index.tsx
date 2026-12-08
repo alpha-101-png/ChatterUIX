@@ -25,6 +25,7 @@ import CameraSheet from '@components/views/CameraSheet'
 import ContextMenu from '@components/views/ContextMenu'
 import ThemedSpinner from '@components/views/ThemedSpinner'
 import { XAxisOnlyTransition } from '@lib/animations/transitions'
+import { useSpringPress } from '@lib/animations/useSpringPress'
 import { useAudioAttachmentPicker } from '@lib/audio/useAudioAttachmentPicker'
 import { AnimatedTextInput } from '@lib/components/AnimatedComponents'
 import { AppSettings } from '@lib/constants/appSettings'
@@ -40,6 +41,8 @@ import { useChatInputTextStore } from '@lib/state/components/ChatInput'
 import { Logger } from '@lib/state/Logger'
 import { getContrastingColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
+import { useChatFontFamily } from '@lib/utils/chatFont'
+import { triggerLightImpactHaptic, triggerSelectionHaptic } from '@lib/utils/haptics'
 
 import ChatOptions from './ChatInputOptions'
 
@@ -54,6 +57,7 @@ const ChatInput = () => {
     const inputRef = useUnfocusTextInput()
     const { available: activeProvider, mode } = useActiveProvider()
     const { color, borderRadius, spacing } = Theme.useTheme()
+    const chatFontFamily = useChatFontFamily()
     const { transparent, containerStyle, inputBackgroundColor, iconBackdropColor } =
         useChatComposerStyles()
     const [sendOnEnter] = useMMKVBoolean(AppSettings.SendOnEnter)
@@ -69,6 +73,12 @@ const ChatInput = () => {
     })
     const isGenerating = useChatGenerating(chatId)
     const canGenerate = useCanStartGeneration(chatId)
+    const sendDisabled =
+        (isPreparingAudio && !isGenerating) ||
+        (!canGenerate && !isGenerating) ||
+        !chatId ||
+        (!activeProvider && !isGenerating)
+    const sendSpring = useSpringPress(sendDisabled)
 
     const { newMessage, setNewMessage, clearSubmittedText } = useChatInputTextStore(
         useShallow((state) => ({
@@ -79,12 +89,14 @@ const ChatInput = () => {
     )
 
     const abortResponse = async () => {
+        triggerSelectionHaptic()
         Logger.info(t('chat.input.errors.abortGeneration'))
         if (chatId !== undefined) await abortGeneration(chatId)
     }
 
     const handleSend = async () => {
         if (!chatId || !canGenerate || isPreparingAudio) return
+        triggerLightImpactHaptic()
         Keyboard.dismiss()
         try {
             const accepted = await submitMessage(chatId, {
@@ -345,6 +357,7 @@ const ChatInput = () => {
                         borderRadius: borderRadius.l,
                         paddingHorizontal: spacing.m,
                         paddingVertical: spacing.m,
+                        ...(chatFontFamily ? { fontFamily: chatFontFamily } : {}),
                     }}
                     onPress={() => {
                         setHideOptions(!!newMessage)
@@ -371,48 +384,47 @@ const ChatInput = () => {
                     onSubmitEditing={sendOnEnter ? handleSend : undefined}
                 />
                 <Animated.View layout={XAxisOnlyTransition}>
-                    <TouchableOpacity
-                        disabled={
-                            (isPreparingAudio && !isGenerating) ||
-                            (!canGenerate && !isGenerating) ||
-                            !chatId ||
-                            (!activeProvider && !isGenerating)
-                        }
-                        style={{
-                            borderRadius: borderRadius.m,
-                            backgroundColor: !activeProvider
-                                ? inputBackgroundColor
-                                : isGenerating
-                                  ? color.error._500
-                                  : color.primary._500,
-                            padding: spacing.s,
-                            borderWidth: 2,
-                            borderColor: !activeProvider
-                                ? color.primary._100
-                                : isGenerating
-                                  ? color.error._500
-                                  : color.primary._500,
-                        }}
-                        onPress={isGenerating ? abortResponse : handleSend}>
-                        {isPreparingAudio && !isGenerating ? (
-                            <ThemedSpinner
-                                size={24}
-                                color={getContrastingColor(color.primary._500)}
-                            />
-                        ) : (
-                            <MaterialIcons
-                                name={isGenerating ? 'stop' : 'send'}
-                                color={
-                                    isGenerating
-                                        ? '#111111'
-                                        : activeProvider
-                                          ? getContrastingColor(color.primary._500)
-                                          : color.text._700
-                                }
-                                size={24}
-                            />
-                        )}
-                    </TouchableOpacity>
+                    <Animated.View style={sendSpring.animatedStyle}>
+                        <TouchableOpacity
+                            disabled={sendDisabled}
+                            onPressIn={sendSpring.onPressIn}
+                            onPressOut={sendSpring.onPressOut}
+                            style={{
+                                borderRadius: borderRadius.m,
+                                backgroundColor: !activeProvider
+                                    ? inputBackgroundColor
+                                    : isGenerating
+                                      ? color.error._500
+                                      : color.primary._500,
+                                padding: spacing.s,
+                                borderWidth: 2,
+                                borderColor: !activeProvider
+                                    ? color.primary._100
+                                    : isGenerating
+                                      ? color.error._500
+                                      : color.primary._500,
+                            }}
+                            onPress={isGenerating ? abortResponse : handleSend}>
+                            {isPreparingAudio && !isGenerating ? (
+                                <ThemedSpinner
+                                    size={24}
+                                    color={getContrastingColor(color.primary._500)}
+                                />
+                            ) : (
+                                <MaterialIcons
+                                    name={isGenerating ? 'stop' : 'send'}
+                                    color={
+                                        isGenerating
+                                            ? '#111111'
+                                            : activeProvider
+                                              ? getContrastingColor(color.primary._500)
+                                              : color.text._700
+                                    }
+                                    size={24}
+                                />
+                            )}
+                        </TouchableOpacity>
+                    </Animated.View>
                 </Animated.View>
             </View>
         </Pressable>

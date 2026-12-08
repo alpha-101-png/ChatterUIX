@@ -1,5 +1,7 @@
 {
     "appMode.options.local": "Локальный",
     "appMode.options.remote": "Удаленный",
-    "appMode.title": "Режим приложения"
+    "appMode.title": "Режим приложения",
+    "appMode.connectionPill.noRemoteConnection": "Нет удалённого подключения",
+    "appMode.connectionPill.noLocalModel": "Локальная модель не выбрана"
 }

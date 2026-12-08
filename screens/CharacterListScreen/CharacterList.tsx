@@ -19,6 +19,7 @@ import { useSelectionStore } from '@lib/state/characters/selectionStore'
 import { useCharacterSortStore } from '@lib/state/characters/sortStore'
 import { Logger } from '@lib/state/Logger'
 import { TagHider } from '@lib/state/TagHider'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 import CharacterListHeader from './CharacterListHeader'
 import CharacterListing from './CharacterListing'
@@ -193,14 +194,11 @@ const CharacterList: React.FC = () => {
     )
 
     // Exact live count of ungrouped characters for the root view
-    const { data: ungroupedCountRows } = useLiveQueryAsync(
-        Characters.db.folders.ungroupedCount(),
-        {
-            key: ['ungrouped-count'],
-            enabled: isRoot,
-            watch: [{ table: 'characters' }, { table: 'character_folder_members' }],
-        }
-    )
+    const { data: ungroupedCountRows } = useLiveQueryAsync(Characters.db.folders.ungroupedCount(), {
+        key: ['ungrouped-count'],
+        enabled: isRoot,
+        watch: [{ table: 'characters' }, { table: 'character_folder_members' }],
+    })
     const ungroupedCount = ungroupedCountRows[0]?.count ?? 0
 
     // Folder live query
@@ -304,6 +302,7 @@ const CharacterList: React.FC = () => {
                                     folder={item.folder}
                                     menuDisabled={path !== '/'}
                                     onPress={(f) => {
+                                        triggerSelectionHaptic()
                                         if (f.id === -1) {
                                             setCurrentFolder(null)
                                         } else {

@@ -1,5 +1,6 @@
 import { SplashScreen, Stack } from 'expo-router'
 import { setOptions } from 'expo-splash-screen'
+import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated'
@@ -10,6 +11,7 @@ import PlaybackPlayer from '@components/views/PlaybackPlayer'
 import ScreenNoticeLayout from '@components/views/ScreenNoticeLayout'
 import { useAppStateNotificationObserver } from '@lib/notifications/Notifications'
 import { Theme } from '@lib/theme/ThemeManager'
+import { loadSavedCustomFont } from '@lib/utils/chatFont'
 import '../i18n/i18n'
 
 SplashScreen.preventAutoHideAsync()
@@ -21,6 +23,9 @@ setOptions({
 const Layout = () => {
     const { color } = Theme.useTheme()
     useAppStateNotificationObserver()
+    useEffect(() => {
+        void loadSavedCustomFont()
+    }, [])
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
             {/**

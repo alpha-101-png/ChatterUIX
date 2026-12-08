@@ -24,7 +24,13 @@ import ChatItem from './ChatItem'
 import ChatJumpButton from './ChatJumpButton'
 import ChatModelName from './ChatModelName'
 
-type ChatListItem = { index: number; entryId: number; isLastMessage: boolean; isGreeting: boolean }
+type ChatListItem = {
+    index: number
+    entryId: number
+    isLastMessage: boolean
+    isGreeting: boolean
+    animateEntrance: boolean
+}
 const ChatCellRenderer: NonNullable<FlatListProps<ChatListItem>['CellRendererComponent']> = ({
     item,
     index: _cellIndex,
@@ -35,6 +41,7 @@ const ChatCellRenderer: NonNullable<FlatListProps<ChatListItem>['CellRendererCom
         entryId={item.entryId}
         isLastMessage={item.isLastMessage}
         isGreeting={item.isGreeting}
+        animateEntrance={item.animateEntrance}
         {...rest}
     />
 )
@@ -58,6 +65,62 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
         key: ['chat-entry-ids', chatId],
         watch: [{ table: 'chat_entries' }],
     })
+
+    const [entranceState, setEntranceState] = useState<{
+        chatId: number
+        knownIds: Set<number>
+        newIds: Set<number>
+        initialized: boolean
+    }>(() => ({
+        chatId,
+        knownIds: new Set(updatedAt ? entryIdList.map((item) => item.id) : []),
+        newIds: new Set<number>(),
+        initialized: !!updatedAt,
+    }))
+
+    let activeEntrance = entranceState
+    if (entranceState.chatId !== chatId) {
+        activeEntrance = {
+            chatId,
+            knownIds: new Set(updatedAt ? entryIdList.map((item) => item.id) : []),
+            newIds: new Set<number>(),
+            initialized: !!updatedAt,
+        }
+        setEntranceState(activeEntrance)
+    } else if (!entranceState.initialized && updatedAt) {
+        activeEntrance = {
+            chatId,
+            knownIds: new Set(entryIdList.map((item) => item.id)),
+            newIds: new Set<number>(),
+            initialized: true,
+        }
+        setEntranceState(activeEntrance)
+    } else if (entranceState.initialized) {
+        const addedIds = entryIdList
+            .map((item) => item.id)
+            .filter((id) => !entranceState.knownIds.has(id))
+        if (addedIds.length > 0) {
+            const nextKnown = new Set(entranceState.knownIds)
+            for (const id of addedIds) nextKnown.add(id)
+            activeEntrance = {
+                chatId,
+                knownIds: nextKnown,
+                newIds: new Set(addedIds),
+                initialized: true,
+            }
+            setEntranceState(activeEntrance)
+        }
+    }
+
+    useEffect(() => {
+        if (entranceState.newIds.size === 0) return
+        const timer = setTimeout(() => {
+            setEntranceState((current) =>
+                current.newIds.size === 0 ? current : { ...current, newIds: new Set<number>() }
+            )
+        }, 600)
+        return () => clearTimeout(timer)
+    }, [entranceState.newIds])
 
     const { cause: scrollCause, index: scrollIndex } = scrollData ?? {}
     const flatlistRef = useRef<FlatList | null>(null)
@@ -129,6 +192,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
                         entryId: item.id,
                         isGreeting: index === entryIdList.length - 1,
                         isLastMessage: index === 0,
+                        animateEntrance: activeEntrance.newIds.has(item.id),
                     }))}
                     keyExtractor={(item) => item.entryId.toString()}
                     renderItem={() => <></>}

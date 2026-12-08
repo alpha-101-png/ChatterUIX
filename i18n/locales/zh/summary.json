@@ -65,5 +65,13 @@
     "summary.inputCoverage": "{{count}} 条源摘要",
     "summary.previous": "以前的摘要",
     "summary.current": "当前摘要",
-    "summary.compressionFallback": "此草稿处理完毕前，回复会使用已接受的摘要和仍能放入上下文的历史。"
+    "summary.compressionFallback": "此草稿处理完毕前，回复会使用已接受的摘要和仍能放入上下文的历史。",
+    "summary.retainCount": "保留最新消息不摘要",
+    "summary.retainCountDescription": "最新的 {{count}} 条消息将完整保留在当前消息中，而不会被压缩到摘要里。",
+    "summary.retainCountDescription_one": "最新的 {{count}} 条消息将完整保留在当前消息中，而不会被压缩到摘要里。",
+    "summary.retainCountDescription_other": "最新的 {{count}} 条消息将完整保留在当前消息中，而不会被压缩到摘要里。",
+    "summary.notEnoughOlderMessages": "暂时没有足够的旧消息可进行摘要。最新的 {{count}} 条消息将保留不摘要。",
+    "summary.notEnoughOlderMessages_one": "暂时没有足够的旧消息可进行摘要。最新的 {{count}} 条消息将保留不摘要。",
+    "summary.notEnoughOlderMessages_other": "暂时没有足够的旧消息可进行摘要。最新的 {{count}} 条消息将保留不摘要。",
+    "summary.notEnoughHistory": "暂时没有足够的旧消息可进行摘要。"
 }

@@ -2,15 +2,16 @@ import { useTranslation } from 'react-i18next'
 import { Platform } from 'react-native'
 
 import HorizontalSelector from '@components/input/HorizontalSelector'
-import { useAppMode } from '@lib/state/AppMode'
+import { type AppMode, useAppMode } from '@lib/state/AppMode'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 const AppModeToggle = () => {
     const { t } = useTranslation()
     const { appMode, setAppMode } = useAppMode()
 
     return (
-        <HorizontalSelector
-            viewStyle={{ paddingBottom: 12, paddingHorizontal: 8, marginHorizontal: 4 }}
+        <HorizontalSelector<AppMode>
+            viewStyle={{ paddingBottom: 8, paddingHorizontal: 8, marginHorizontal: 4 }}
             values={[
                 {
                     value: 'local',
@@ -20,7 +21,12 @@ const AppModeToggle = () => {
                 { value: 'remote', label: t('appMode.options.remote'), icon: 'cloud' },
             ]}
             selected={appMode}
-            onPress={setAppMode}
+            onPress={(mode) => {
+                if (mode !== appMode) {
+                    triggerSelectionHaptic()
+                }
+                setAppMode(mode)
+            }}
         />
     )
 }

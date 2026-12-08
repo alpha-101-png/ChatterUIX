@@ -6,6 +6,7 @@ import ListButton from '@components/buttons/ListButton'
 import { ListCardSection } from '@components/views/ListCard'
 import TText from '@components/text/TText'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 const SettingsLink = ({
     href,
@@ -25,12 +26,14 @@ const SettingsLink = ({
     return (
         <ListButton
             active={false}
-            onPress={
-                onPress ??
-                (() => {
-                    if (href) router.push(href)
-                })
-            }
+            onPress={() => {
+                triggerSelectionHaptic()
+                if (onPress) {
+                    onPress()
+                } else if (href) {
+                    router.push(href)
+                }
+            }}
             style={{ padding: 14, columnGap: 14 }}>
             <ListCardSection style={{ columnGap: 14, flex: 1 }}>
                 <View style={{ padding: 10 }}>

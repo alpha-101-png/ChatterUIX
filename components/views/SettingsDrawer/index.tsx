@@ -10,6 +10,7 @@ import Drawer from '@components/views/Drawer'
 import { AppSettings } from '@lib/constants/appSettings'
 import { Theme } from '@lib/theme/ThemeManager'
 
+import ActiveConnectionPill from './ActiveConnectionPill'
 import AppModeToggle from './AppModeToggle'
 import RouteList from './RouteList'
 import UserInfo from './UserInfo'
@@ -31,6 +32,7 @@ const SettingsDrawer = () => {
                 <UserInfo />
             </GuideTarget>
             <AppModeToggle />
+            <ActiveConnectionPill />
             <GuideTarget id="drawer.options" style={{ flex: 1 }}>
                 <RouteList />
             </GuideTarget>
