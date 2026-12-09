@@ -5,6 +5,10 @@
     "sampler.delete": "Удалить семплер",
     "sampler.empty": "Нет семплеров для конфигурации",
     "sampler.export": "Экспортировать семплер",
+    "sampler.fields.rep_pen.description": "Штрафует повторяющиеся токены для снижения зацикливания (1.0 отключает).",
+    "sampler.fields.rep_pen.label": "Штраф за повторение",
+    "sampler.fields.top_k.description": "Ограничивает выбор следующего токена K наиболее вероятными токенами (0 отключает).",
+    "sampler.fields.top_k.label": "Top K",
     "sampler.invalid": "Неправильное поле семплера!",
     "sampler.new": "Новая предустановка семплера",
     "sampler.noSamplers": "Вероятно, вы еще не добавили подключение API",
@@ -14,5 +18,8 @@
     "sampler.toast.exists": "Конфигурация семплера \"{{name}}\" уже существует!",
     "sampler.toast.exportok": "Конфигурация семплера экспортирована!",
     "sampler.toast.failedToImport": "Ошибка импорта",
-    "sampler.toast.lastconfig": "Невозможно удалить последнюю конфигурацию"
+    "sampler.toast.lastconfig": "Невозможно удалить последнюю конфигурацию",
+    "sampler.toggle.accessibilityLabel": "Переключить {{name}}",
+    "sampler.toggle.disabled": "Отключено",
+    "sampler.toggle.enabled": "Включено"
 }

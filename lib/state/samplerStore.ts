@@ -46,14 +46,32 @@ export const migrateSamplerStore = (persistedState: unknown, version: number) =>
     // character-link migration's legacy index + 1 mapping.
     if (version < 2) {
         const legacy = state as LegacySamplerStore
-        const configList = legacy.configList.map((config, index) => ({ ...config, id: index + 1 }))
+        const rawList = Array.isArray(legacy?.configList) ? legacy.configList : []
+        const configList = rawList.map((config, index) => ({
+            ...config,
+            id: index + 1,
+            data: fixSamplerConfig({ ...(config?.data ?? {}) } as SamplerConfigData),
+        }))
         if (configList.length === 0) {
             configList.push({ id: 1, name: 'Default', data: { ...defaultSamplerConfig } })
         }
         state = {
             configList: configList,
-            currentConfigId: configList[legacy.currentConfigIndex]?.id ?? configList[0].id,
+            currentConfigId: configList[legacy?.currentConfigIndex]?.id ?? configList[0].id,
             nextConfigId: configList.length + 1,
+        }
+    } else if (
+        state &&
+        typeof state === 'object' &&
+        Array.isArray((state as PersistedSamplerStore).configList)
+    ) {
+        const typedState = state as PersistedSamplerStore
+        state = {
+            ...typedState,
+            configList: typedState.configList.map((config) => ({
+                ...config,
+                data: fixSamplerConfig({ ...(config?.data ?? {}) } as SamplerConfigData),
+            })),
         }
     }
     return state as PersistedSamplerStore
@@ -129,6 +147,9 @@ export const useSamplerStore = create<SamplerStore>()(
                 nextConfigId: state.nextConfigId,
             }),
             migrate: migrateSamplerStore,
+            onRehydrateStorage: () => (state) => {
+                state?.fixConfigs()
+            },
         }
     )
 )
@@ -159,6 +180,14 @@ export function useCurrentSampler(): SamplerConfig | undefined {
     )
 }
 
+export function parseImportedSamplerConfig(rawJson: string): SamplerConfigData {
+    const parsed: unknown = JSON.parse(rawJson)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Invalid sampler preset JSON')
+    }
+    return fixSamplerConfig({ ...(parsed as SamplerConfigData) })
+}
+
 export async function importConfigFile(): Promise<Omit<SamplerConfig, 'id'> | undefined> {
     try {
         const result = await getDocumentAsync({ type: ['application/*'] })
@@ -175,26 +204,61 @@ export async function importConfigFile(): Promise<Omit<SamplerConfig, 'id'> | un
         const name = asset.name.replace(`.json`, '').replace('.settings', '').replace(' ', '_')
         const data = await readStringAsync(asset.uri)
 
-        return { data: JSON.parse(data), name: name }
+        return { data: parseImportedSamplerConfig(data), name: name }
     } catch (e) {
         Logger.errorToast(t('sampler.toast.failedToImport'), e)
     }
 }
 
-export function fixSamplerConfig(config: SamplerConfigData) {
-    const existingKeys = Object.keys(config)
+export function fixSamplerConfig(config: Partial<SamplerConfigData>): SamplerConfigData {
+    const fixed = { ...config } as SamplerConfigData
     const defaultKeys = Object.values(SamplerID) as SamplerID[]
     let samekeys = true
-    defaultKeys.map((key) => {
-        if (key === SamplerID.SEED && typeof config[key] === 'string')
-            config[key] = parseInt(config[key])
-        if (existingKeys.includes(key)) return
+    defaultKeys.forEach((key) => {
+        if (key === SamplerID.SEED && typeof fixed[key] === 'string') {
+            const parsedSeed = parseInt(fixed[key], 10)
+            fixed[key] = Number.isNaN(parsedSeed)
+                ? (Samplers[SamplerID.SEED].values.default as number)
+                : parsedSeed
+        }
+        if (
+            key === SamplerID.REPETITION_PENALTY &&
+            (fixed[key] === undefined || fixed[key] === null) &&
+            typeof (fixed as Record<string, unknown>).repetition_penalty === 'number'
+        ) {
+            fixed[key] = (fixed as Record<string, unknown>).repetition_penalty as number
+            samekeys = false
+            return
+        }
+        if (
+            Object.prototype.hasOwnProperty.call(fixed, key) &&
+            fixed[key] !== undefined &&
+            fixed[key] !== null
+        ) {
+            return
+        }
         const data = Samplers[key].values.default
         //@ts-expect-error needs more coercion, but probably fine
-        config[key] = data
+        fixed[key] = data
         samekeys = false
         Logger.debug(`Sampler Config was missing field: ${key}`)
     })
+    if (fixed.enabledSamplers !== undefined) {
+        if (
+            typeof fixed.enabledSamplers === 'object' &&
+            fixed.enabledSamplers !== null &&
+            !Array.isArray(fixed.enabledSamplers)
+        ) {
+            fixed.enabledSamplers = Object.fromEntries(
+                Object.entries(fixed.enabledSamplers).filter(
+                    ([, enabled]) => typeof enabled === 'boolean'
+                )
+            )
+        } else {
+            delete fixed.enabledSamplers
+            samekeys = false
+        }
+    }
     if (!samekeys) Logger.warn(`Sampler Config had missing fields and was fixed!`)
-    return config
+    return fixed
 }

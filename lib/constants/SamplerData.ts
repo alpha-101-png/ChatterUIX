@@ -265,7 +265,7 @@ export const Samplers = {
             type: 'integer',
             min: 0,
             max: 200,
-            default: 100,
+            default: 40,
             step: 1,
             precision: 0,
             ignoreIf: 0,
@@ -279,8 +279,8 @@ export const Samplers = {
         values: {
             type: 'float',
             min: 1,
-            max: 1.5,
-            default: 1,
+            max: 2,
+            default: 1.1,
             step: 0.01,
             precision: 2,
             ignoreIf: 1,
@@ -834,7 +834,18 @@ type SamplerValueMap = {
 
 export type SamplerConfigData = {
     -readonly [ID in keyof SamplerValueMap]: SamplerValueMap[ID]
+} & {
+    enabledSamplers?: Record<string, boolean>
 }
+
+/**
+ * Returns whether a sampler parameter is active. Missing `enabledSamplers`
+ * maps or missing individual keys default to `true` for backward compatibility.
+ */
+export const isSamplerEnabled = (
+    config: Pick<SamplerConfigData, 'enabledSamplers'> | undefined,
+    samplerID: SamplerID | string
+): boolean => config?.enabledSamplers?.[samplerID] !== false
 
 export const createMarkdownRows = () => {
     const items: any = []

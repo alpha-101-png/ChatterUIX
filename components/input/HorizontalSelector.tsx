@@ -23,6 +23,7 @@ type HorizontalSelectorProps<T> = {
     onPress: (selected: T) => void
     label?: string
     description?: string
+    disabled?: boolean
     itemStyle?: StyleProp<ViewStyle>
     labelStyle?: StyleProp<TextStyle>
     viewStyle?: StyleProp<ViewStyle>
@@ -35,6 +36,7 @@ const HorizontalSelector = <T,>({
     onPress,
     label,
     description,
+    disabled = false,
     viewStyle,
     selectorStyle,
     itemStyle,
@@ -73,7 +75,7 @@ const HorizontalSelector = <T,>({
 
     return (
         <View style={[{ rowGap: spacing.s }, viewStyle]}>
-            {label && (
+            {!!label && (
                 <Text
                     style={{
                         color: color.text._100,
@@ -114,7 +116,10 @@ const HorizontalSelector = <T,>({
                             ref={isSelected ? viewRef : null}
                             onLayout={isSelected ? updateSelection : undefined}
                             key={index}
-                            onPress={() => onPress(item.value)}
+                            disabled={disabled}
+                            onPress={() => {
+                                if (!disabled) onPress(item.value)
+                            }}
                             style={[
                                 {
                                     flex: 1,
@@ -148,7 +153,7 @@ const HorizontalSelector = <T,>({
                 })}
             </View>
 
-            {description && (
+            {!!description && (
                 <Text
                     style={{
                         color: color.text._400,

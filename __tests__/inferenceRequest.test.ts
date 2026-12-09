@@ -131,3 +131,154 @@ test('custom payload stop macros also respect the provider limit', async () => {
     })
     expect(JSON.parse(result as string)).toEqual({ stop: ['a', 'b'] })
 })
+
+test('OpenAI-compatible and OpenRouter include top_k and repetition_penalty when enabled and omit disabled samplers', async () => {
+    const openRouter = JSON.parse(
+        JSON.stringify(defaultTemplates.find((item) => item.name === 'Open Router'))
+    ) as APIConfiguration
+    const chatCompletions = JSON.parse(
+        JSON.stringify(defaultTemplates.find((item) => item.name === 'Chat Completions'))
+    ) as APIConfiguration
+
+    const enabledPayload = (await request(openRouter)) as Record<string, unknown>
+    expect(enabledPayload).toMatchObject({
+        top_k: 40,
+        repetition_penalty: 1.1,
+        temperature: 0.75,
+    })
+
+    const chatPayload = (await request(chatCompletions)) as Record<string, unknown>
+    expect(chatPayload).toMatchObject({
+        top_k: 40,
+        repetition_penalty: 1.1,
+        temperature: 0.75,
+    })
+
+    const disabledPayload = (await request(chatCompletions, {
+        ...samplers,
+        [SamplerID.PRESENCE_PENALTY]: 0.5,
+        [SamplerID.FREQUENCY_PENALTY]: 0.4,
+        enabledSamplers: {
+            [SamplerID.TOP_K]: false,
+            [SamplerID.REPETITION_PENALTY]: false,
+            [SamplerID.TEMPERATURE]: false,
+            [SamplerID.PRESENCE_PENALTY]: false,
+        },
+    })) as Record<string, unknown>
+
+    expect(Object.prototype.hasOwnProperty.call(disabledPayload, 'top_k')).toBe(false)
+    expect(Object.prototype.hasOwnProperty.call(disabledPayload, 'repetition_penalty')).toBe(false)
+    expect(Object.prototype.hasOwnProperty.call(disabledPayload, 'temperature')).toBe(false)
+    expect(Object.prototype.hasOwnProperty.call(disabledPayload, 'presence_penalty')).toBe(false)
+    expect(disabledPayload).toMatchObject({ frequency_penalty: 0.4 })
+})
+
+test('Anthropic includes top_k when enabled, omits it when disabled, and omits repetition_penalty', async () => {
+    const claude = JSON.parse(
+        JSON.stringify(defaultTemplates.find((item) => item.name === 'Claude'))
+    ) as APIConfiguration
+    claude.request.samplerFields.push({
+        externalName: 'repetition_penalty',
+        samplerID: SamplerID.REPETITION_PENALTY,
+    })
+
+    const enabledPayload = (await buildRequest({
+        apiConfig: claude,
+        apiValues: values,
+        samplers,
+        instruct: { system_prompt: 'sys' } as InstructType,
+        prompt: [{ role: 'user', content: 'hi' }],
+        stopSequence: [],
+    })) as Record<string, unknown>
+    expect(enabledPayload).toMatchObject({ top_k: 40, temperature: 0.75 })
+    expect(Object.prototype.hasOwnProperty.call(enabledPayload, 'repetition_penalty')).toBe(false)
+
+    const disabledPayload = (await buildRequest({
+        apiConfig: claude,
+        apiValues: values,
+        samplers: {
+            ...samplers,
+            enabledSamplers: { [SamplerID.TOP_K]: false, [SamplerID.TOP_P]: false },
+        },
+        instruct: { system_prompt: 'sys' } as InstructType,
+        prompt: [{ role: 'user', content: 'hi' }],
+        stopSequence: [],
+    })) as Record<string, unknown>
+    expect(Object.prototype.hasOwnProperty.call(disabledPayload, 'top_k')).toBe(false)
+    expect(Object.prototype.hasOwnProperty.call(disabledPayload, 'top_p')).toBe(false)
+    expect(disabledPayload).toMatchObject({ temperature: 0.75 })
+})
+
+test('Google Gemini maps top_k to generationConfig.topK, omits disabled keys, and omits repetition_penalty', async () => {
+    const geminiConfig = config()
+    geminiConfig.payload = { type: 'gemini' }
+    geminiConfig.request.samplerFields = [
+        { samplerID: SamplerID.TEMPERATURE, externalName: 'temperature' },
+        { samplerID: SamplerID.TOP_P, externalName: 'top_p' },
+        { samplerID: SamplerID.TOP_K, externalName: 'top_k' },
+        { samplerID: SamplerID.REPETITION_PENALTY, externalName: 'repetition_penalty' },
+    ]
+
+    const enabledPayload = (await buildRequest({
+        apiConfig: geminiConfig,
+        apiValues: values,
+        samplers,
+        instruct: {} as InstructType,
+        prompt: [
+            { role: 'system', content: 'Be helpful' },
+            { role: 'user', content: 'Hello' },
+        ],
+        stopSequence: ['END'],
+    })) as { generationConfig?: Record<string, unknown>; systemInstruction?: unknown }
+
+    expect(enabledPayload.generationConfig).toMatchObject({
+        temperature: 0.75,
+        topP: 1,
+        topK: 40,
+        stopSequences: ['END'],
+    })
+    expect(
+        Object.prototype.hasOwnProperty.call(enabledPayload.generationConfig, 'repetition_penalty')
+    ).toBe(false)
+
+    const disabledPayload = (await buildRequest({
+        apiConfig: geminiConfig,
+        apiValues: values,
+        samplers: {
+            ...samplers,
+            enabledSamplers: { [SamplerID.TOP_K]: false, [SamplerID.TEMPERATURE]: false },
+        },
+        instruct: {} as InstructType,
+        prompt: [{ role: 'user', content: 'Hello' }],
+        stopSequence: [],
+    })) as { generationConfig?: Record<string, unknown> }
+
+    expect(disabledPayload.generationConfig).toEqual({ topP: 1 })
+    expect(Object.prototype.hasOwnProperty.call(disabledPayload.generationConfig, 'topK')).toBe(
+        false
+    )
+    expect(
+        Object.prototype.hasOwnProperty.call(disabledPayload.generationConfig, 'temperature')
+    ).toBe(false)
+})
+
+test('custom JSON payload strips disabled sampler macros cleanly without leaving null or 0', async () => {
+    const template = config()
+    template.request.samplerFields = [
+        { samplerID: SamplerID.TEMPERATURE, externalName: 'temperature' },
+        { samplerID: SamplerID.TOP_K, externalName: 'top_k' },
+    ]
+    template.payload = {
+        type: 'custom',
+        customPayload:
+            '{"temperature": {{temp}}, "top_k": {{top_k}}, "max_tokens": {{generated_length}}}',
+    }
+    const result = await request(template, {
+        ...samplers,
+        enabledSamplers: { [SamplerID.TOP_K]: false },
+    })
+    expect(JSON.parse(result as string)).toEqual({
+        temperature: 0.75,
+        max_tokens: 128,
+    })
+})

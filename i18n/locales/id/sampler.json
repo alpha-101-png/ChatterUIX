@@ -5,6 +5,10 @@
     "sampler.delete": "Hapus Sampler",
     "sampler.empty": "Tidak Ada Sampler yang Dikonfigurasi",
     "sampler.export": "Ekspor Sampler",
+    "sampler.fields.rep_pen.description": "Memberi penalti pada token yang berulang untuk mengurangi pengulangan (1.0 menonaktifkan).",
+    "sampler.fields.rep_pen.label": "Penalti Pengulangan",
+    "sampler.fields.top_k.description": "Membatasi pemilihan token berikutnya ke K token yang paling mungkin (0 menonaktifkan).",
+    "sampler.fields.top_k.label": "Top K",
     "sampler.invalid": "Bidang Sampler Tidak Valid!",
     "sampler.new": "Prasetel Sampler Baru",
     "sampler.noSamplers": "Anda mungkin belum menambahkan koneksi API",
@@ -14,5 +18,8 @@
     "sampler.toast.exists": "Konfig Sampler \"{{name}}\" sudah ada!",
     "sampler.toast.exportok": "Konfigurasi Sampler Berhasil Diekspor!",
     "sampler.toast.failedToImport": "Gagal mengimpor",
-    "sampler.toast.lastconfig": "Tidak Dapat Menghapus Konfigurasi Terakhir"
+    "sampler.toast.lastconfig": "Tidak Dapat Menghapus Konfigurasi Terakhir",
+    "sampler.toggle.accessibilityLabel": "Alihkan {{name}}",
+    "sampler.toggle.disabled": "Nonaktif",
+    "sampler.toggle.enabled": "Aktif"
 }

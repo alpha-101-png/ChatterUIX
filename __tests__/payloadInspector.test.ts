@@ -286,3 +286,41 @@ test.each([
         }
     }
 )
+
+test('logs exact stripped payload when sampler toggles disable parameters', async () => {
+    mockMMKVBooleans.set(AppSettings.PrintContext, true)
+    mockStreamOk()
+    const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+        const params = makeParams('Open Router', [makeMessage('Hello world', 1)])
+        params.samplers = {
+            ...params.samplers,
+            [SamplerID.PRESENCE_PENALTY]: 0.5,
+            [SamplerID.FREQUENCY_PENALTY]: 0.3,
+            enabledSamplers: {
+                [SamplerID.TOP_K]: false,
+                [SamplerID.REPETITION_PENALTY]: false,
+                [SamplerID.TEMPERATURE]: false,
+                [SamplerID.PRESENCE_PENALTY]: false,
+            },
+        }
+        await buildAndSendRequest(params).done
+
+        const sentBody = JSON.parse(
+            (jest.mocked(streamFetch).mock.calls[0][1] as { body: string }).body
+        )
+        expect(sentBody).not.toHaveProperty('top_k')
+        expect(sentBody).not.toHaveProperty('repetition_penalty')
+        expect(sentBody).not.toHaveProperty('temperature')
+        expect(sentBody).not.toHaveProperty('presence_penalty')
+        expect(sentBody).toHaveProperty('frequency_penalty', 0.3)
+
+        const payloadLog = Logger.useLoggerStore
+            .getState()
+            .logs.find((entry) => entry.message.includes('Raw Request Payload'))
+        expect(payloadLog).toBeDefined()
+        expect(payloadLog!.message).toContain(JSON.stringify(sentBody, null, 2))
+    } finally {
+        consoleSpy.mockRestore()
+    }
+})

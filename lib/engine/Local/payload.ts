@@ -1,7 +1,12 @@
 import { JinjaFormattedChatResult } from 'cui-llama.rn'
 import { t } from 'i18next'
 
-import { SamplerConfigData, SamplerID, Samplers } from '@lib/constants/SamplerData'
+import {
+    isSamplerEnabled,
+    SamplerConfigData,
+    SamplerID,
+    Samplers,
+} from '@lib/constants/SamplerData'
 import { commonStopStrings, outputPrefixes } from '@lib/state/Instructs'
 import { Logger } from '@lib/state/Logger'
 
@@ -43,8 +48,11 @@ export const localSamplerData: APISampler[] = [
 const getSamplerFields = (preset: SamplerConfigData, max_length?: number) => {
     return localSamplerData
         .map((item: APISampler) => {
+            if (!isSamplerEnabled(preset, item.samplerID)) return {}
             const value = preset[item.samplerID]
+            if (value === undefined || value === null) return {}
             const samplerItem = Samplers[item.samplerID]
+            if (!samplerItem) return {}
             let cleanvalue = value
             if (typeof value === 'number')
                 if (item.samplerID === 'max_length' && max_length) {
@@ -65,8 +73,9 @@ export const buildLocalPayload = async (
 ) => {
     const bufferExists = !!options.continuing
     const payloadFields = getSamplerFields(inputs.samplers)
+    const repPenEnabled = isSamplerEnabled(inputs.samplers, SamplerID.REPETITION_PENALTY)
     const rep_pen = payloadFields?.['penalty_repeat']
-    const reasoning = payloadFields?.['enable_thinking'] as boolean
+    const reasoning = payloadFields?.['enable_thinking'] as boolean | undefined
     let thinkTags = {}
     const localPreset: LlamaConfig = inputs.localConfig
     let prompt: undefined | string = undefined
@@ -106,7 +115,7 @@ export const buildLocalPayload = async (
                     .getState()
                     .context?.getFormattedChat(messages, null, {
                         jinja: true,
-                        enable_thinking: reasoning,
+                        ...(reasoning !== undefined ? { enable_thinking: reasoning } : {}),
                     })
                 if (typeof result === 'string') prompt = result
                 else if (typeof result === 'object') {
@@ -166,7 +175,7 @@ export const buildLocalPayload = async (
 
     return {
         ...payloadFields,
-        penalize_nl: typeof rep_pen === 'number' && rep_pen > 1,
+        ...(repPenEnabled ? { penalize_nl: typeof rep_pen === 'number' && rep_pen > 1 } : {}),
         n_threads: localPreset.threads,
         prompt: prompt ?? '',
         stop: inputs.stopSequence,

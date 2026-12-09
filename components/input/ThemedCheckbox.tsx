@@ -19,6 +19,8 @@ type ThemedCheckboxProps = {
     value: boolean
     onChangeValue?: (item: boolean) => void
     style?: ViewStyle
+    disabled?: boolean
+    accessibilityLabel?: string
 }
 
 const ThemedCheckbox: React.FC<ThemedCheckboxProps> = ({
@@ -26,6 +28,8 @@ const ThemedCheckbox: React.FC<ThemedCheckboxProps> = ({
     value,
     onChangeValue = () => {},
     style = {},
+    disabled = false,
+    accessibilityLabel,
 }) => {
     const theme = Theme.useTheme()
     const colorChange = useSharedValue(value ? 1 : 0)
@@ -46,9 +50,13 @@ const ThemedCheckbox: React.FC<ThemedCheckboxProps> = ({
 
     return (
         <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={accessibilityLabel ?? label}
+            accessibilityState={{ checked: value, disabled: disabled }}
+            disabled={disabled}
             style={{ flexDirection: 'row', alignItems: 'center' }}
             onPress={() => {
-                onChangeValue(!value)
+                if (!disabled) onChangeValue(!value)
             }}>
             <Animated.View
                 style={[
@@ -77,7 +85,7 @@ const ThemedCheckbox: React.FC<ThemedCheckboxProps> = ({
                     </Animated.View>
                 )}
             </Animated.View>
-            {label && (
+            {!!label && (
                 <Text
                     style={{
                         paddingLeft: 12,

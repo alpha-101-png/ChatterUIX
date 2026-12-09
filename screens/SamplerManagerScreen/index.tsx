@@ -15,7 +15,12 @@ import ContextUsage from '@components/views/ContextUsage'
 import HeaderButton from '@components/views/HeaderButton'
 import HeaderTitle from '@components/views/HeaderTitle'
 import InputSheet from '@components/views/InputSheet'
-import { SamplerID, Samplers } from '@lib/constants/SamplerData'
+import {
+    isSamplerEnabled,
+    SamplerConfigData,
+    SamplerID,
+    Samplers,
+} from '@lib/constants/SamplerData'
 import { APISampler } from '@lib/engine/API/APIBuilder.types'
 import { localSamplerData } from '@lib/engine/LocalInference'
 import { useActiveConnection } from '@lib/hooks/ActiveConnection'
@@ -24,6 +29,8 @@ import { Logger } from '@lib/state/Logger'
 import { useSamplers } from '@lib/state/samplerStore'
 import { Theme } from '@lib/theme/ThemeManager'
 import { saveStringToDownload } from '@lib/utils/File'
+
+import SamplerRow from './SamplerRow'
 
 const SamplerManagerScreen = () => {
     const { t } = useTranslation()
@@ -88,6 +95,32 @@ const SamplerManagerScreen = () => {
 
     const samplerList = getSamplerList()
 
+    const handleUpdateSamplerValue = <K extends keyof SamplerConfigData>(
+        samplerID: K,
+        value: SamplerConfigData[K]
+    ) => {
+        updateCurrentConfig({
+            ...currentConfig,
+            data: {
+                ...currentConfig.data,
+                [samplerID]: value,
+            },
+        })
+    }
+
+    const handleToggleSampler = (samplerID: SamplerID, enabled: boolean) => {
+        updateCurrentConfig({
+            ...currentConfig,
+            data: {
+                ...currentConfig.data,
+                enabledSamplers: {
+                    ...currentConfig.data.enabledSamplers,
+                    [samplerID]: enabled,
+                },
+            },
+        })
+    }
+
     const headerRight = () => (
         <ContextMenu placement="bottom">
             <ContextMenu.Trigger icon="setting" iconSize={24} />
@@ -120,7 +153,7 @@ const SamplerManagerScreen = () => {
     )
 
     return (
-        <SafeAreaView edges={['bottom']} style={{ flex: 1 }} key={currentConfig.name}>
+        <SafeAreaView edges={['bottom']} style={{ flex: 1 }} key={currentConfig.id}>
             <InputSheet
                 title={t('sampler.new')}
                 ref={newSamplerInputRef}
@@ -169,92 +202,132 @@ const SamplerManagerScreen = () => {
                                     {t('sampler.notSupported', { id: item.samplerID })}
                                 </Text>
                             )
+                        const isEnabled = isSamplerEnabled(currentConfig.data, item.samplerID)
+                        const label = t(`sampler.fields.${samplerItem.internalID}.label`, {
+                            defaultValue: samplerItem.friendlyName,
+                        })
+                        const description = t(
+                            `sampler.fields.${samplerItem.internalID}.description`,
+                            {
+                                defaultValue: '',
+                            }
+                        )
                         switch (samplerItem.inputType) {
                             case 'slider':
                                 return (
                                     (samplerItem.values.type === 'float' ||
                                         samplerItem.values.type === 'integer') && (
-                                        <ThemedSlider
+                                        <SamplerRow
                                             key={item.samplerID}
-                                            value={
-                                                currentConfig.data[samplerItem.internalID] as number
-                                            }
-                                            onValueChange={(value) => {
-                                                updateCurrentConfig({
-                                                    ...currentConfig,
-                                                    data: {
-                                                        ...currentConfig.data,
-                                                        [samplerItem.internalID]: value,
-                                                    },
-                                                })
-                                            }}
-                                            label={samplerItem.friendlyName}
-                                            min={samplerItem.values.min}
-                                            max={samplerItem.values.max}
-                                            step={samplerItem.values.step}
-                                            precision={samplerItem.values.precision ?? 2}
-                                        />
+                                            samplerID={item.samplerID}
+                                            label={label}
+                                            description={description}
+                                            enabled={isEnabled}
+                                            onToggleEnabled={(nextEnabled) =>
+                                                handleToggleSampler(item.samplerID, nextEnabled)
+                                            }>
+                                            <ThemedSlider
+                                                value={
+                                                    currentConfig.data[
+                                                        samplerItem.internalID
+                                                    ] as number
+                                                }
+                                                onValueChange={(value) =>
+                                                    handleUpdateSamplerValue(
+                                                        samplerItem.internalID,
+                                                        value
+                                                    )
+                                                }
+                                                min={samplerItem.values.min}
+                                                max={samplerItem.values.max}
+                                                step={samplerItem.values.step}
+                                                precision={samplerItem.values.precision ?? 2}
+                                                disabled={!isEnabled}
+                                            />
+                                        </SamplerRow>
                                     )
                                 )
                             case 'checkbox':
                                 return (
-                                    <ThemedCheckbox
-                                        value={currentConfig.data[item.samplerID] as boolean}
+                                    <SamplerRow
                                         key={item.samplerID}
-                                        onChangeValue={(b) => {
-                                            updateCurrentConfig({
-                                                ...currentConfig,
-                                                data: {
-                                                    ...currentConfig.data,
-                                                    [samplerItem.internalID]: b,
-                                                },
-                                            })
-                                        }}
-                                        label={samplerItem.friendlyName}
+                                        samplerID={item.samplerID}
+                                        label={label}
+                                        description={description}
+                                        enabled={isEnabled}
+                                        onToggleEnabled={(nextEnabled) =>
+                                            handleToggleSampler(item.samplerID, nextEnabled)
+                                        }
+                                        headerContent={
+                                            <ThemedCheckbox
+                                                value={
+                                                    currentConfig.data[item.samplerID] as boolean
+                                                }
+                                                disabled={!isEnabled}
+                                                accessibilityLabel={label}
+                                                onChangeValue={(b) =>
+                                                    handleUpdateSamplerValue(
+                                                        samplerItem.internalID,
+                                                        b
+                                                    )
+                                                }
+                                                label={label}
+                                            />
+                                        }
                                     />
                                 )
                             case 'textinput':
                                 return (
-                                    <ThemedTextInput
+                                    <SamplerRow
                                         key={item.samplerID}
-                                        value={currentConfig.data[item.samplerID] as string}
-                                        onChangeText={(text) => {
-                                            updateCurrentConfig({
-                                                ...currentConfig,
-                                                data: {
-                                                    ...currentConfig.data,
-                                                    [item.samplerID]: text,
-                                                },
-                                            })
-                                        }}
-                                        label={samplerItem.friendlyName}
-                                    />
+                                        samplerID={item.samplerID}
+                                        label={label}
+                                        description={description}
+                                        enabled={isEnabled}
+                                        onToggleEnabled={(nextEnabled) =>
+                                            handleToggleSampler(item.samplerID, nextEnabled)
+                                        }>
+                                        <ThemedTextInput
+                                            editable={isEnabled}
+                                            value={currentConfig.data[item.samplerID] as string}
+                                            onChangeText={(text) =>
+                                                handleUpdateSamplerValue(item.samplerID, text)
+                                            }
+                                        />
+                                    </SamplerRow>
                                 )
                             case 'selector':
                                 return (
-                                    <HorizontalSelector
+                                    <SamplerRow
                                         key={item.samplerID}
-                                        label={samplerItem.friendlyName}
-                                        values={samplerItem.values.values.map((item) => ({
-                                            label: item.charAt(0).toUpperCase() + item.slice(1),
-                                            value: item,
-                                        }))}
-                                        selected={currentConfig.data[item.samplerID]}
-                                        onPress={(text) => {
-                                            updateCurrentConfig({
-                                                ...currentConfig,
-                                                data: {
-                                                    ...currentConfig.data,
-                                                    [item.samplerID]: text,
-                                                },
-                                            })
-                                        }}
-                                    />
+                                        samplerID={item.samplerID}
+                                        label={label}
+                                        description={description}
+                                        enabled={isEnabled}
+                                        onToggleEnabled={(nextEnabled) =>
+                                            handleToggleSampler(item.samplerID, nextEnabled)
+                                        }>
+                                        <HorizontalSelector
+                                            disabled={!isEnabled}
+                                            values={samplerItem.values.values.map((option) => ({
+                                                label:
+                                                    option.charAt(0).toUpperCase() +
+                                                    option.slice(1),
+                                                value: option,
+                                            }))}
+                                            selected={currentConfig.data[item.samplerID]}
+                                            onPress={(text) =>
+                                                handleUpdateSamplerValue(item.samplerID, text)
+                                            }
+                                        />
+                                    </SamplerRow>
                                 )
                             //case 'custom':
                             default:
                                 return (
-                                    <Text style={styles.warningText}>{t('sampler.invalid')}</Text>
+                                    <Text key={item.samplerID} style={styles.warningText}>
+                                        {t('sampler.invalid')}
+                                    </Text>
                                 )
                         }
                     })}

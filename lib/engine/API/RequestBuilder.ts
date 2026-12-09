@@ -1,6 +1,11 @@
 import merge from 'lodash.merge'
 
-import { SamplerConfigData, SamplerID, Samplers } from '@lib/constants/SamplerData'
+import {
+    isSamplerEnabled,
+    SamplerConfigData,
+    SamplerID,
+    Samplers,
+} from '@lib/constants/SamplerData'
 import { InstructType } from '@lib/state/Instructs'
 import { getNestedValue } from '@lib/utils/Parsing'
 
@@ -16,8 +21,10 @@ export interface RequestBuilderParams {
     prompt: string | Message[]
 }
 
+type SamplerFieldValue = string | number | boolean | object
+
 type SamplerField = {
-    [x: string]: string | number | boolean | object
+    [x: string]: SamplerFieldValue
 }
 
 export const buildRequest = async ({
@@ -37,13 +44,15 @@ export const buildRequest = async ({
         case 'openai':
             return openAIRequest(fields)
         case 'ollama':
-            return ollamaRequest(fields)
+            return ollamaRequest(samplers, fields)
         case 'cohere':
             return cohereRequest(apiConfig, fields)
         case 'horde':
             return hordeRequest(fields)
         case 'claude':
             return claudeRequest(apiConfig, instruct, fields)
+        case 'gemini':
+            return geminiRequest(apiConfig, instruct, fields)
         case 'custom':
             return customRequest(apiConfig, apiValues, samplers, requestStops, prompt)
     }
@@ -59,9 +68,14 @@ const openAIRequest = async ({ payloadFields, model, stop, prompt, custom }: Fie
     }
 }
 
-const ollamaRequest = async ({ payloadFields, model, stop, prompt, custom }: Field) => {
-    let keep_alive = 5
-    if (payloadFields.keep_alive) {
+const ollamaRequest = async (
+    samplers: SamplerConfigData,
+    { payloadFields, model, stop, prompt, custom }: Field
+) => {
+    let keep_alive: number | undefined = 5
+    if (!isSamplerEnabled(samplers, SamplerID.KEEP_ALIVE_DURATION)) {
+        keep_alive = undefined
+    } else if (payloadFields.keep_alive !== undefined) {
         keep_alive = payloadFields.keep_alive as number
         delete payloadFields.keep_alive
     }
@@ -71,7 +85,7 @@ const ollamaRequest = async ({ payloadFields, model, stop, prompt, custom }: Fie
             ...payloadFields,
             ...stop,
         },
-        keep_alive: keep_alive + 'm',
+        ...(keep_alive !== undefined ? { keep_alive: keep_alive + 'm' } : {}),
         ...model,
         ...prompt,
         raw: true,
@@ -111,6 +125,22 @@ const cohereRequest = async (
     }
 }
 
+const extractTextFromContent = (content: unknown): string => {
+    if (typeof content === 'string') return content
+    if (!Array.isArray(content)) return ''
+    return content
+        .map((part) =>
+            part &&
+            typeof part === 'object' &&
+            (part.type === 'text' || part.type === 'input_text') &&
+            typeof part.text === 'string'
+                ? part.text
+                : ''
+        )
+        .filter(Boolean)
+        .join('\n')
+}
+
 const claudeRequest = async (
     config: APIConfiguration,
     instruct: InstructType,
@@ -128,17 +158,7 @@ const claudeRequest = async (
     const systemPrompt = Array.isArray(promptObject)
         ? promptObject
               .filter((item) => item.role === systemRole)
-              .map((item) => {
-                  const content = item[contentName]
-                  return typeof content === 'string'
-                      ? content
-                      : content
-                            .map((part) =>
-                                part.type === 'text' || part.type === 'input_text' ? part.text : ''
-                            )
-                            .filter(Boolean)
-                            .join('\n')
-              })
+              .map((item) => extractTextFromContent(item[contentName]))
               .join('\n\n')
         : instruct.system_prompt
     const finalPrompt = Array.isArray(promptObject)
@@ -155,6 +175,91 @@ const claudeRequest = async (
         ...model,
         ...stop,
         ...finalPrompt,
+        ...custom,
+    }
+}
+
+const GEMINI_KEY_MAP: Record<string, string | null> = {
+    temperature: 'temperature',
+    top_p: 'topP',
+    topP: 'topP',
+    top_k: 'topK',
+    topK: 'topK',
+    max_tokens: 'maxOutputTokens',
+    max_completion_tokens: 'maxOutputTokens',
+    maxOutputTokens: 'maxOutputTokens',
+    presence_penalty: 'presencePenalty',
+    presencePenalty: 'presencePenalty',
+    frequency_penalty: 'frequencyPenalty',
+    frequencyPenalty: 'frequencyPenalty',
+    seed: 'seed',
+    stream: null,
+    max_context_length: null,
+    repetition_penalty: null,
+    rep_pen: null,
+    repeat_penalty: null,
+    generationConfig: null,
+}
+
+const geminiRequest = async (
+    config: APIConfiguration,
+    instruct: InstructType,
+    { payloadFields, stop, prompt, custom }: Field
+) => {
+    const completion = config.request.completionType
+    const systemRole = completion.type === 'chatCompletions' ? completion.systemRole : 'system'
+    const assistantRole =
+        completion.type === 'chatCompletions' ? completion.assistantRole : 'assistant'
+    const contentName = completion.type === 'chatCompletions' ? completion.contentName : 'content'
+    const promptObject = prompt?.[config.request.promptKey]
+
+    const systemPrompt = Array.isArray(promptObject)
+        ? promptObject
+              .filter((item) => item.role === systemRole)
+              .map((item) => extractTextFromContent(item[contentName]))
+              .filter(Boolean)
+              .join('\n\n')
+        : instruct.system_prompt
+
+    const contents = Array.isArray(promptObject)
+        ? promptObject
+              .filter((item) => item.role !== systemRole && item[contentName])
+              .map((item) => ({
+                  role: item.role === assistantRole ? 'model' : 'user',
+                  parts: [{ text: extractTextFromContent(item[contentName]) }],
+              }))
+        : [{ role: 'user', parts: [{ text: String(promptObject ?? '') }] }]
+
+    const generationConfig: Record<string, unknown> = {}
+    if (
+        payloadFields.generationConfig &&
+        typeof payloadFields.generationConfig === 'object' &&
+        !Array.isArray(payloadFields.generationConfig)
+    ) {
+        for (const [nestedKey, nestedVal] of Object.entries(payloadFields.generationConfig)) {
+            if (nestedVal === undefined || nestedVal === null) continue
+            const mappedNested = GEMINI_KEY_MAP[nestedKey]
+            if (mappedNested === null) continue
+            generationConfig[mappedNested ?? nestedKey] = nestedVal
+        }
+    }
+
+    for (const [key, val] of Object.entries(payloadFields)) {
+        if (val === undefined || val === null) continue
+        const mappedKey = GEMINI_KEY_MAP[key]
+        if (mappedKey === null) continue
+        generationConfig[mappedKey ?? key] = val
+    }
+
+    const stopList = stop?.[config.request.stopKey]
+    if (Array.isArray(stopList) && stopList.length > 0) {
+        generationConfig.stopSequences = stopList
+    }
+
+    return {
+        ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
+        contents,
+        ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
         ...custom,
     }
 }
@@ -181,6 +286,25 @@ const hordeRequest = async ({ payloadFields, model, stop, prompt, custom }: Fiel
     }
 }
 
+const DISABLED_SAMPLER_SENTINEL = '__CHATTERUI_DISABLED_SAMPLER__'
+
+const stripDisabledCustomKeys = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+        return value
+            .filter((item) => item !== DISABLED_SAMPLER_SENTINEL)
+            .map((item) => stripDisabledCustomKeys(item))
+    }
+    if (value && typeof value === 'object') {
+        const result: Record<string, unknown> = {}
+        for (const [key, item] of Object.entries(value)) {
+            if (item === DISABLED_SAMPLER_SENTINEL) continue
+            result[key] = stripDisabledCustomKeys(item)
+        }
+        return result
+    }
+    return value
+}
+
 const customRequest = (
     config: APIConfiguration,
     values: APIValues,
@@ -190,19 +314,36 @@ const customRequest = (
 ) => {
     if (config.payload.type !== 'custom') return ''
     const replacements = new Map<string, string>([
-        ['{{generated_length}}', String(samplers[SamplerID.GENERATED_LENGTH])],
         ['{{stop}}', JSON.stringify(stopSequence)],
         ['{{prompt}}', typeof prompt === 'string' ? prompt : JSON.stringify(prompt)],
         ['{{model}}', String(getModelName(config, values) ?? '')],
     ])
+    let hasDisabled = false
+    const setSamplerReplacement = (macro: string, samplerID: SamplerID) => {
+        if (!isSamplerEnabled(samplers, samplerID)) {
+            hasDisabled = true
+            replacements.set(macro, JSON.stringify(DISABLED_SAMPLER_SENTINEL))
+            return
+        }
+        replacements.set(macro, String(samplers[samplerID] ?? ''))
+    }
+    setSamplerReplacement('{{generated_length}}', SamplerID.GENERATED_LENGTH)
     for (const field of config.request.samplerFields) {
-        replacements.set(Samplers[field.samplerID].macro, String(samplers[field.samplerID] ?? ''))
+        const macro = Samplers[field.samplerID]?.macro
+        if (macro) setSamplerReplacement(macro, field.samplerID)
     }
     // One pass: macro-like text inside the prompt must not be expanded a second time.
-    return config.payload.customPayload.replace(
+    const rendered = config.payload.customPayload.replace(
         /\{\{[^{}]+\}\}/g,
         (macro) => replacements.get(macro) ?? macro
     )
+    if (!hasDisabled) return rendered
+    try {
+        const parsed = JSON.parse(rendered)
+        return JSON.stringify(stripDisabledCustomKeys(parsed))
+    } catch {
+        return rendered.split(JSON.stringify(DISABLED_SAMPLER_SENTINEL)).join('')
+    }
 }
 
 type Field = Awaited<ReturnType<typeof buildFields>>
@@ -327,11 +468,27 @@ const getModelContextLength = (config: APIConfiguration, values: APIValues): num
     return Number.isInteger(result) ? result : undefined
 }
 
+const STRICT_NO_REPETITION_PENALTY = new Set(['claude', 'gemini', 'cohere'])
+
+const setNestedField = (path: string, value: SamplerFieldValue): SamplerField => {
+    const parts = path.split('.')
+    if (parts.length === 1) return { [path]: value }
+    const root: SamplerField = {}
+    let current = root
+    for (let i = 0; i < parts.length - 1; i++) {
+        const next: SamplerField = {}
+        current[parts[i]] = next
+        current = next
+    }
+    current[parts[parts.length - 1]] = value
+    return root
+}
+
 const getSamplerFields = (
     config: APIConfiguration,
     values: APIValues,
     samplers: SamplerConfigData
-) => {
+): SamplerField => {
     let max_length = undefined
     if (config.model.useModelContextLength) {
         max_length = getModelContextLength(config, values)
@@ -339,8 +496,23 @@ const getSamplerFields = (
 
     return config.request.samplerFields
         .map((item: APISampler) => {
+            if (!isSamplerEnabled(samplers, item.samplerID)) {
+                return {}
+            }
+            if (
+                item.samplerID === SamplerID.REPETITION_PENALTY &&
+                STRICT_NO_REPETITION_PENALTY.has(config.payload.type)
+            ) {
+                return {}
+            }
             const value = samplers[item.samplerID]
+            if (value === undefined || value === null) {
+                return {}
+            }
             const samplerItem = Samplers[item.samplerID]
+            if (!samplerItem) {
+                return {}
+            }
             let cleanvalue = value
             if (typeof value === 'number') {
                 const type = samplerItem.values.type
@@ -375,9 +547,9 @@ const getSamplerFields = (
             if (reasoning.includes(item.samplerID)) {
                 return { reasoning: { [item.externalName]: cleanvalue } }
             }
-            return { [item.externalName]: cleanvalue }
+            return setNestedField(item.externalName, cleanvalue)
         })
-        .reduce((acc, obj) => merge(acc, obj), {})
+        .reduce<SamplerField>((acc, obj) => merge(acc, obj), {})
 }
 
 const reasoning = [

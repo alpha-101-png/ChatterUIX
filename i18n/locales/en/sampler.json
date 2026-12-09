@@ -5,6 +5,10 @@
     "sampler.delete": "Delete Sampler",
     "sampler.empty": "No Samplers to Configure",
     "sampler.export": "Export Sampler",
+    "sampler.fields.rep_pen.description": "Penalizes repeated tokens to reduce looping (1.0 disables).",
+    "sampler.fields.rep_pen.label": "Repetition Penalty",
+    "sampler.fields.top_k.description": "Limits next-token selection to the K most likely tokens (0 disables).",
+    "sampler.fields.top_k.label": "Top K",
     "sampler.invalid": "Invalid Sampler Field!",
     "sampler.new": "New Sampler Preset",
     "sampler.noSamplers": "You probably haven't added an API connection yet",
@@ -14,5 +18,8 @@
     "sampler.toast.exists": "Sampler Config \"{{name}}\" already exists!",
     "sampler.toast.exportok": "Exported Sampler Configuration!",
     "sampler.toast.failedToImport": "Failed to import",
-    "sampler.toast.lastconfig": "Cannot Delete Last Configuration"
+    "sampler.toast.lastconfig": "Cannot Delete Last Configuration",
+    "sampler.toggle.accessibilityLabel": "Toggle {{name}}",
+    "sampler.toggle.disabled": "Disabled",
+    "sampler.toggle.enabled": "Enabled"
 }

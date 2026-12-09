@@ -5,6 +5,10 @@
     "sampler.delete": "删除采样器",
     "sampler.empty": "没有可配置的采样器",
     "sampler.export": "导出采样器",
+    "sampler.fields.rep_pen.description": "对重复出现的词元施加惩罚以减少循环输出（1.0 为关闭）。",
+    "sampler.fields.rep_pen.label": "重复惩罚",
+    "sampler.fields.top_k.description": "将下一个词元的选择限制在概率最高的 K 个词元内（0 为关闭）。",
+    "sampler.fields.top_k.label": "Top K",
     "sampler.invalid": "采样器字段无效！",
     "sampler.new": "新采样预设",
     "sampler.noSamplers": "你可能还没有添加 API 连接",
@@ -14,5 +18,8 @@
     "sampler.toast.exists": "采样器配置 '{{name}}' 已存在！",
     "sampler.toast.exportok": "导出采样器配置成功！",
     "sampler.toast.failedToImport": "导入失败",
-    "sampler.toast.lastconfig": "无法删除最后一个配置"
+    "sampler.toast.lastconfig": "无法删除最后一个配置",
+    "sampler.toggle.accessibilityLabel": "切换 {{name}}",
+    "sampler.toggle.disabled": "已禁用",
+    "sampler.toggle.enabled": "已启用"
 }

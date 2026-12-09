@@ -5,7 +5,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native'
 import { Theme } from '@lib/theme/ThemeManager'
 
 type ThemedSliderProps = {
-    label: string
+    label?: string
     value: number
     onValueChange: (value: number) => void
     min?: number
@@ -32,7 +32,8 @@ const ThemedSlider: React.FC<ThemedSliderProps> = ({
 }) => {
     const styles = useStyles()
     const { color } = Theme.useTheme()
-    const [textValue, setTextValue] = useState(value.toString())
+    const safeValue = typeof value === 'number' && !Number.isNaN(value) ? value : min
+    const [textValue, setTextValue] = useState(safeValue.toString())
 
     const clampSlider = useCallback(
         (value: number) => clamp(value, min, max, precision),
@@ -54,12 +55,12 @@ const ThemedSlider: React.FC<ThemedSliderProps> = ({
     const handleEndEdit = () => {
         const v = parseFloat(textValue)
         if (!isNaN(v)) onValueChange(clamp(v, min, max, precision))
-        setTextValue(clampSlider(value).toString())
+        setTextValue(clampSlider(safeValue).toString())
     }
 
     return (
         <View style={{ alignItems: `center` }}>
-            {label && (
+            {!!label && (
                 <Text style={disabled ? styles.itemNameDisabled : styles.itemName}>{label}</Text>
             )}
             <View style={styles.sliderContainer}>
@@ -69,7 +70,7 @@ const ThemedSlider: React.FC<ThemedSliderProps> = ({
                     step={step}
                     minimumValue={min}
                     maximumValue={max}
-                    value={value}
+                    value={safeValue}
                     onSlidingComplete={handleSliderChange}
                     minimumTrackTintColor={color.primary._400}
                     maximumTrackTintColor={color.neutral._600}
@@ -81,7 +82,7 @@ const ThemedSlider: React.FC<ThemedSliderProps> = ({
                         style={[
                             styles.textBox,
                             {
-                                flex: value > 999999 ? 2 : 1.5,
+                                flex: safeValue > 999999 ? 2 : 1.5,
                                 borderColor: disabled ? color.neutral._700 : color.neutral._400,
                             },
                         ]}
