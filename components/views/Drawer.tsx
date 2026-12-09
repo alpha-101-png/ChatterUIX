@@ -20,7 +20,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import IconButton, { type IconButtonProps } from '@components/buttons/IconButton'
 import { useGuideState } from '@lib/guides/state'
-import { getShadowColor } from '@lib/theme/contrast'
+import { getShadowColor, getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 import FadeBackrop from './FadeBackdrop'
@@ -128,7 +128,7 @@ namespace Drawer {
 
     export const Button: React.FC<DrawerButtonProps> = ({
         drawerID: drawerId,
-        openIcon = 'menu-fold',
+        openIcon = 'menu',
         closeIcon = 'close',
         ...rest
     }) => {
@@ -221,7 +221,8 @@ const useStyles = () => {
             shadowColor: getShadowColor(color.shadow),
             width: '80%',
             height: '100%',
-            borderTopWidth: 1,
+            borderRightWidth: StyleSheet.hairlineWidth,
+            borderRightColor: getSurfaceHairlineColor(color),
             elevation: 20,
             position: 'absolute',
         },

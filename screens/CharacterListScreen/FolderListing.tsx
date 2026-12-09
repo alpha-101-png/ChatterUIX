@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated'
 import ContextMenu from '@components/views/ContextMenu'
 import { useSpringPress } from '@lib/animations/useSpringPress'
 import { AnimatedPressable } from '@lib/components/AnimatedComponents'
+import { getSurfaceHairlineColor, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 export type FolderListingItem = {
@@ -40,7 +41,9 @@ const FolderListing: React.FC<FolderListingProps> = ({
 
     const rowContent = (
         <>
-            <AntDesign name="folder" size={36} style={styles.icon} />
+            <View style={styles.iconContainer}>
+                <AntDesign name="folder" size={20} style={styles.icon} />
+            </View>
             <View style={styles.labelContainer}>
                 <View style={styles.nameRow}>
                     <Text style={styles.name} numberOfLines={1}>
@@ -52,7 +55,7 @@ const FolderListing: React.FC<FolderListingProps> = ({
                 </View>
                 <Text style={styles.count}>{folder.memberCount}</Text>
             </View>
-            <AntDesign name="right" size={14} style={styles.chevron} />
+            <AntDesign name="right" size={13} style={styles.chevron} />
         </>
     )
 
@@ -124,15 +127,26 @@ export default FolderListing
 
 const useStyles = () => {
     const { color, spacing, borderRadius, fontSize } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     return StyleSheet.create({
         container: {
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: color.neutral._100,
-            borderRadius: borderRadius.m,
-            paddingVertical: spacing.m,
-            paddingHorizontal: spacing.xl,
+            backgroundColor: color.neutral._200,
+            borderRadius: borderRadius.l,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: hairlineColor,
+            paddingVertical: spacing.l,
+            paddingHorizontal: spacing.l,
             columnGap: spacing.l,
+        },
+        iconContainer: {
+            width: 42,
+            height: 42,
+            borderRadius: borderRadius.l,
+            backgroundColor: withAlpha(color.primary._500, 0.14),
+            alignItems: 'center',
+            justifyContent: 'center',
         },
         icon: {
             color: color.primary._500,
@@ -152,15 +166,15 @@ const useStyles = () => {
         name: {
             flexShrink: 1,
             fontSize: fontSize.l,
-            fontWeight: '500',
+            fontWeight: '600',
             color: color.text._100,
         },
         count: {
             fontSize: fontSize.s,
-            color: color.text._500,
+            color: color.text._400,
         },
         chevron: {
-            color: color.text._500,
+            color: color.text._400,
         },
     })
 }

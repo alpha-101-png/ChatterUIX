@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Platform } from 'react-native'
 
 import HorizontalSelector from '@components/input/HorizontalSelector'
 import { type AppMode, useAppMode } from '@lib/state/AppMode'
@@ -11,14 +10,18 @@ const AppModeToggle = () => {
 
     return (
         <HorizontalSelector<AppMode>
-            viewStyle={{ paddingBottom: 8, paddingHorizontal: 8, marginHorizontal: 4 }}
+            viewStyle={{ paddingBottom: 10, paddingHorizontal: 12 }}
             values={[
                 {
                     value: 'local',
                     label: t('appMode.options.local'),
-                    icon: Platform.OS === 'android' ? 'phone-android' : 'phone-iphone',
+                    icon: { family: 'antdesign', name: 'mobile' },
                 },
-                { value: 'remote', label: t('appMode.options.remote'), icon: 'cloud' },
+                {
+                    value: 'remote',
+                    label: t('appMode.options.remote'),
+                    icon: { family: 'antdesign', name: 'cloud' },
+                },
             ]}
             selected={appMode}
             onPress={(mode) => {

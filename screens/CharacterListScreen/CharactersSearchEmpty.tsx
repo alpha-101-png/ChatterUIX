@@ -1,4 +1,4 @@
-import Octicons from '@react-native-vector-icons/octicons/static'
+import AntDesign from '@react-native-vector-icons/ant-design/static'
 import { useTranslation } from 'react-i18next'
 import { Text, View } from 'react-native'
 
@@ -16,7 +16,7 @@ const CharSearchEmpty = () => {
                 alignItems: 'center',
                 marginTop: spacing.xl3,
             }}>
-            <Octicons name="search" color={color.text._400} size={iconSize.empty} />
+            <AntDesign name="search" color={color.text._400} size={iconSize.empty} />
             <Text
                 style={{
                     color: color.text._400,

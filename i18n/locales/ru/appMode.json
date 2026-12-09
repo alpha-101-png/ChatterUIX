@@ -3,5 +3,8 @@
     "appMode.options.remote": "Удаленный",
     "appMode.title": "Режим приложения",
     "appMode.connectionPill.noRemoteConnection": "Нет удалённого подключения",
-    "appMode.connectionPill.noLocalModel": "Локальная модель не выбрана"
+    "appMode.connectionPill.noLocalModel": "Локальная модель не выбрана",
+    "appMode.connectionPill.localModel": "Локальная модель",
+    "appMode.connectionPill.remoteConnection": "Удалённый API",
+    "appMode.connectionPill.noModelSelected": "Модель не выбрана"
 }

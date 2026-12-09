@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { View } from 'react-native'
 
 import SelectionSheet from '@components/input/SelectionSheet'
 import SettingsLink from '@components/settings/SettingsLink'
@@ -11,7 +10,7 @@ const LanguageSettings = () => {
     const { language, setLanguage } = useLanguageStore()
     const ref = useBottomSheetRef()
     return (
-        <View>
+        <>
             <SettingsLink
                 icon="global"
                 title={t('settings.language.title')}
@@ -29,7 +28,7 @@ const LanguageSettings = () => {
                     setLanguage(item.id)
                 }}
             />
-        </View>
+        </>
     )
 }
 export default LanguageSettings

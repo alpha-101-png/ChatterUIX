@@ -2,7 +2,15 @@ import MaterialIcons, {
     MaterialIconsIconName,
 } from '@react-native-vector-icons/material-icons/static'
 import { useCallback, useEffect, useRef } from 'react'
-import { Pressable, Text, type StyleProp, type TextStyle, View, type ViewStyle } from 'react-native'
+import {
+    Pressable,
+    StyleSheet,
+    Text,
+    type StyleProp,
+    type TextStyle,
+    View,
+    type ViewStyle,
+} from 'react-native'
 import Animated, {
     Easing,
     useAnimatedStyle,
@@ -10,13 +18,15 @@ import Animated, {
     withTiming,
 } from 'react-native-reanimated'
 
+import ThemedIcon, { type IconName } from '@components/icons/ThemedIcon'
+import { getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 type HorizontalSelectorProps<T> = {
     values: {
         label: string
         value: T
-        icon?: MaterialIconsIconName
+        icon?: MaterialIconsIconName | Exclude<IconName, string>
         iconSize?: number
     }[]
     selected: T
@@ -43,6 +53,7 @@ const HorizontalSelector = <T,>({
     labelStyle,
 }: HorizontalSelectorProps<T>) => {
     const { color, spacing, fontSize } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     const viewRef = useRef<View>(null)
     const initialRender = useRef(true)
     const animatedValues = useSharedValue({
@@ -62,10 +73,10 @@ const HorizontalSelector = <T,>({
                 {
                     top: y,
                     left: x,
-                    width: width - 4,
-                    height: height - 4,
+                    width: width,
+                    height: height,
                 },
-                { duration: initialRender.current ? 0 : 300, easing: Easing.out(Easing.ease) }
+                { duration: initialRender.current ? 0 : 240, easing: Easing.out(Easing.ease) }
             )
             initialRender.current = false
         })
@@ -90,10 +101,11 @@ const HorizontalSelector = <T,>({
                     {
                         flexDirection: 'row',
                         justifyContent: 'space-evenly',
-                        borderColor: color.primary._200,
-                        backgroundColor: color.neutral._100,
-                        borderWidth: 2,
-                        borderRadius: 8,
+                        borderColor: hairlineColor,
+                        backgroundColor: color.neutral._200,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderRadius: 10,
+                        padding: 3,
                     },
                     selectorStyle,
                 ]}>
@@ -111,6 +123,7 @@ const HorizontalSelector = <T,>({
 
                 {values.map((item, index) => {
                     const isSelected = item.value === selected
+                    const itemColor = color.text[isSelected ? '_100' : '_400']
                     return (
                         <Pressable
                             ref={isSelected ? viewRef : null}
@@ -131,18 +144,26 @@ const HorizontalSelector = <T,>({
                                 },
                                 itemStyle,
                             ]}>
-                            {item.icon && (
-                                <MaterialIcons
-                                    name={item.icon}
-                                    size={item.iconSize ?? 16}
-                                    color={color.text[isSelected ? '_200' : '_500']}
-                                />
-                            )}
+                            {item.icon &&
+                                (typeof item.icon === 'object' ? (
+                                    <ThemedIcon
+                                        iconName={item.icon}
+                                        size={item.iconSize ?? 16}
+                                        color={itemColor}
+                                    />
+                                ) : (
+                                    <MaterialIcons
+                                        name={item.icon}
+                                        size={item.iconSize ?? 16}
+                                        color={itemColor}
+                                    />
+                                ))}
                             <Text
                                 style={[
                                     {
-                                        color: color.text[isSelected ? '_200' : '_500'],
+                                        color: itemColor,
                                         fontSize: fontSize.s,
+                                        fontWeight: isSelected ? '600' : '500',
                                     },
                                     labelStyle,
                                 ]}>

@@ -3,5 +3,8 @@
     "appMode.options.remote": "Remote",
     "appMode.title": "App Mode",
     "appMode.connectionPill.noRemoteConnection": "No Remote Connection",
-    "appMode.connectionPill.noLocalModel": "No Local Model Selected"
+    "appMode.connectionPill.noLocalModel": "No Local Model Selected",
+    "appMode.connectionPill.localModel": "Local Model",
+    "appMode.connectionPill.remoteConnection": "Remote API",
+    "appMode.connectionPill.noModelSelected": "No Model Selected"
 }

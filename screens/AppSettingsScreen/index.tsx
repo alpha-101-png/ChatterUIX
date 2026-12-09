@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import SettingsLink from '@components/settings/SettingsLink'
 import SettingsPage from '@components/settings/SettingsPage'
 import TText from '@components/text/TText'
+import { getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 import LanguageSettings from './LanguageSettings'
@@ -84,7 +85,8 @@ const AppSettingsMenu = () => {
 export default AppSettingsMenu
 
 const useStyles = () => {
-    const { color, spacing, borderRadius, borderWidth } = Theme.useTheme()
+    const { color, spacing, borderRadius } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     return StyleSheet.create({
         footerBadgeContainer: {
             alignItems: 'center',
@@ -99,8 +101,8 @@ const useStyles = () => {
             paddingVertical: spacing.m,
             borderRadius: borderRadius.xl,
             backgroundColor: color.neutral._200,
-            borderWidth: borderWidth.s,
-            borderColor: color.neutral._300,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: hairlineColor,
         },
         footerTitle: {
             fontWeight: '600',

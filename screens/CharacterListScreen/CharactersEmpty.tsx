@@ -1,4 +1,4 @@
-import MaterialIcons from '@react-native-vector-icons/material-icons/static'
+import AntDesign from '@react-native-vector-icons/ant-design/static'
 import { useTranslation } from 'react-i18next'
 import { Text, View } from 'react-native'
 
@@ -16,7 +16,7 @@ const CharactersEmpty = () => {
                 alignItems: 'center',
                 marginTop: spacing.xl3,
             }}>
-            <MaterialIcons name="person-search" color={color.text._700} size={iconSize.empty} />
+            <AntDesign name="team" color={color.text._700} size={iconSize.empty} />
             <Text
                 style={{
                     color: color.text._700,

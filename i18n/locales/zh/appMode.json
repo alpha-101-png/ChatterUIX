@@ -3,5 +3,8 @@
     "appMode.options.remote": "远程",
     "appMode.title": "应用模式",
     "appMode.connectionPill.noRemoteConnection": "无远程连接",
-    "appMode.connectionPill.noLocalModel": "未选择本地模型"
+    "appMode.connectionPill.noLocalModel": "未选择本地模型",
+    "appMode.connectionPill.localModel": "本地模型",
+    "appMode.connectionPill.remoteConnection": "远程 API",
+    "appMode.connectionPill.noModelSelected": "未选择模型"
 }

@@ -1,8 +1,15 @@
-import { useFocusEffect, usePathname } from 'expo-router'
+import { Stack, useFocusEffect, usePathname } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BackHandler, View } from 'react-native'
-import Animated, { LinearTransition } from 'react-native-reanimated'
+import Animated, {
+    LinearTransition,
+    useAnimatedScrollHandler,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
+} from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useShallow } from 'zustand/react/shallow'
 
 import GuideHost from '@components/guides/GuideHost'
@@ -10,8 +17,6 @@ import GuideTarget from '@components/guides/GuideTarget'
 import Alert from '@components/views/Alert'
 import { useBottomSheetRef } from '@components/views/BottomSheet'
 import Drawer from '@components/views/Drawer'
-import HeaderButton from '@components/views/HeaderButton'
-import HeaderTitle from '@components/views/HeaderTitle'
 import InputSheet from '@components/views/InputSheet'
 import { useLiveQueryAsync } from '@lib/hooks/liveQuery'
 import { Characters, CharacterCardSummary } from '@lib/state/characters'
@@ -23,13 +28,17 @@ import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 import CharacterListHeader from './CharacterListHeader'
 import CharacterListing from './CharacterListing'
-import CharacterNewMenu from './CharacterNewMenu'
 import CharactersEmpty from './CharactersEmpty'
 import CharactersSearchEmpty from './CharactersSearchEmpty'
+import FloatingDock from './FloatingDock'
 import FolderListing, { type FolderListingItem } from './FolderListing'
+import HomeHeaderBar from './HomeHeaderBar'
 import SelectionBar from './SelectionBar'
 
 const PAGE_SIZE = 30
+const SCROLL_DEADZONE = 8
+
+const renderHomeHeader = () => <HomeHeaderBar />
 
 // ---------------------------------------------------------------------------
 // Discriminated union for the mixed FlatList items
@@ -40,18 +49,27 @@ type ListRow = FolderRow | CharacterRow
 
 const CharacterList: React.FC = () => {
     const { t } = useTranslation()
+    const insets = useSafeAreaInsets()
     const navigationPending = useRef(false)
-    const { sortBy, sortDirection, tagFilter, textFilter, currentFolderId, setCurrentFolder } =
-        useCharacterSortStore(
-            useShallow((state) => ({
-                sortBy: state.searchType,
-                sortDirection: state.searchOrder,
-                tagFilter: state.tagFilter,
-                textFilter: state.textFilter,
-                currentFolderId: state.currentFolderId,
-                setCurrentFolder: state.setCurrentFolder,
-            }))
-        )
+    const {
+        sortBy,
+        sortDirection,
+        tagFilter,
+        textFilter,
+        showSearch,
+        currentFolderId,
+        setCurrentFolder,
+    } = useCharacterSortStore(
+        useShallow((state) => ({
+            sortBy: state.searchType,
+            sortDirection: state.searchOrder,
+            tagFilter: state.tagFilter,
+            textFilter: state.textFilter,
+            showSearch: state.showSearch,
+            currentFolderId: state.currentFolderId,
+            setCurrentFolder: state.setCurrentFolder,
+        }))
+    )
     const hiddenTags = TagHider.useHiddenTags()
     const [pages, setPages] = useState(3)
     const [previousLength, setPreviousLength] = useState(0)
@@ -65,6 +83,41 @@ const CharacterList: React.FC = () => {
         }))
     )
 
+    const dockVisible = useSharedValue(1)
+    const lastScrollY = useSharedValue(0)
+
+    const scrollHandler = useAnimatedScrollHandler({
+        onScroll: (event) => {
+            const y = event.contentOffset.y
+            if (y <= 16) {
+                dockVisible.value = 1
+                lastScrollY.value = Math.max(0, y)
+                return
+            }
+            const delta = y - lastScrollY.value
+            if (delta > SCROLL_DEADZONE) {
+                dockVisible.value = 0
+                lastScrollY.value = y
+            } else if (delta < -SCROLL_DEADZONE) {
+                dockVisible.value = 1
+                lastScrollY.value = y
+            } else if (dockVisible.value === 0 && y > lastScrollY.value) {
+                lastScrollY.value = y
+            } else if (dockVisible.value === 1 && y < lastScrollY.value) {
+                lastScrollY.value = y
+            }
+        },
+    })
+
+    const dockAnimatedStyle = useAnimatedStyle(() => ({
+        opacity: withTiming(dockVisible.value, { duration: 180 }),
+        transform: [
+            {
+                translateY: withTiming(dockVisible.value === 1 ? 0 : 120, { duration: 220 }),
+            },
+        ],
+    }))
+
     const isRoot = currentFolderId === undefined
     const trimmedSearch = textFilter.trim()
     const isGlobalSearch = isRoot && (trimmedSearch.length > 0 || tagFilter.length > 0)
@@ -74,7 +127,14 @@ const CharacterList: React.FC = () => {
         exitSelectionMode()
         setPages(3)
         setPreviousLength(0)
-    }, [currentFolderId, isGlobalSearch, exitSelectionMode])
+        dockVisible.value = 1
+        lastScrollY.value = 0
+    }, [currentFolderId, isGlobalSearch, exitSelectionMode, dockVisible, lastScrollY])
+
+    useEffect(() => {
+        dockVisible.value = 1
+        lastScrollY.value = 0
+    }, [showSearch, selectionMode, dockVisible, lastScrollY])
 
     useEffect(() => {
         if (editingFolder) {
@@ -258,24 +318,12 @@ const CharacterList: React.FC = () => {
     // do not render when not shown, optimizes some rerenders
     const settingsOpen = Drawer.useDrawerStore((state) => !!state.values[Drawer.ID.SETTINGS])
     const path = usePathname()
-    if (path !== '/') return
+    if (path !== '/') return null
 
     return (
-        <View style={{ flex: 1, paddingTop: 8 }}>
+        <View style={{ flex: 1 }}>
             <GuideHost id="main-ui" enabled={!settingsOpen} />
-            <HeaderTitle />
-            <HeaderButton
-                headerLeft={() => (
-                    <GuideTarget id="main.menu">
-                        <Drawer.Button drawerID={Drawer.ID.SETTINGS} />
-                    </GuideTarget>
-                )}
-                headerRight={() => (
-                    <GuideTarget id="main.import">
-                        <CharacterNewMenu navigationPending={navigationPending} />
-                    </GuideTarget>
-                )}
-            />
+            <Stack.Screen options={{ headerShown: true, header: renderHomeHeader }} />
 
             <CharacterListHeader
                 resultLength={isRoot && !isGlobalSearch ? listRows.length : characterList.length}
@@ -287,7 +335,14 @@ const CharacterList: React.FC = () => {
                 <Animated.FlatList<ListRow>
                     itemLayoutAnimation={LinearTransition}
                     showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{ rowGap: 16 }}
+                    onScroll={scrollHandler}
+                    scrollEventThrottle={16}
+                    contentContainerStyle={{
+                        paddingHorizontal: 16,
+                        paddingTop: 4,
+                        paddingBottom: 96 + insets.bottom,
+                        rowGap: 10,
+                    }}
                     data={listRows}
                     extraData={`${selectionMode}-${isGlobalSearch}`}
                     keyExtractor={(item) =>
@@ -365,8 +420,14 @@ const CharacterList: React.FC = () => {
                 bodyContainerStyle={{ paddingTop: 16 }}
             />
 
-            {/* Selection bar at bottom */}
-            {selectionMode && <SelectionBar allCharacterIds={allCharacterIds} />}
+            {selectionMode ? (
+                <SelectionBar allCharacterIds={allCharacterIds} bottomInset={insets.bottom} />
+            ) : (
+                <FloatingDock
+                    navigationPending={navigationPending}
+                    animatedStyle={dockAnimatedStyle}
+                />
+            )}
         </View>
     )
 }

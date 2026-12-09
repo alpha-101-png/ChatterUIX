@@ -1,14 +1,12 @@
-import { SafeAreaView } from 'react-native-safe-area-context'
-
 import { View } from 'react-native'
 
+import DownloadNotice from '@components/downloads/DownloadNotice'
 import Drawer from '@components/views/Drawer'
 import { NoticeStack } from '@components/views/Notice'
-import DownloadNotice from '@components/downloads/DownloadNotice'
 import OperationNotices from '@components/views/OperationNotices'
 
-import CharacterList from './CharacterList'
 import SettingsDrawer from '../../components/views/SettingsDrawer'
+import CharacterList from './CharacterList'
 
 const CharacterListScreen = () => {
     return (
@@ -16,8 +14,7 @@ const CharacterListScreen = () => {
             config={[
                 { drawerID: Drawer.ID.SETTINGS, openDirection: 'right', closeDirection: 'left' },
             ]}>
-            <SafeAreaView
-                edges={['bottom']}
+            <View
                 style={{
                     flex: 1,
                     flexDirection: 'row',
@@ -30,7 +27,7 @@ const CharacterListScreen = () => {
                     </NoticeStack>
                 </View>
                 <SettingsDrawer />
-            </SafeAreaView>
+            </View>
         </Drawer.Gesture>
     )
 }

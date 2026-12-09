@@ -1,11 +1,12 @@
+import AntDesign from '@react-native-vector-icons/ant-design/static'
 import { usePathname, useRouter } from 'expo-router'
 import { type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Pressable, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import Alert from '@components/views/Alert'
-import ContextMenu from '@components/views/ContextMenu'
 import { useBottomSheetRef } from '@components/views/BottomSheet'
+import ContextMenu from '@components/views/ContextMenu'
 import { useConnectionStore } from '@lib/engine/API/connectionStore'
 import { CharacterCardSummary, Characters } from '@lib/state/characters'
 import { useSelectionStore } from '@lib/state/characters/selectionStore'
@@ -13,6 +14,8 @@ import { Chats } from '@lib/state/chat'
 import { Instructs } from '@lib/state/Instructs'
 import { Logger } from '@lib/state/Logger'
 import { useSamplerStore } from '@lib/state/samplerStore'
+import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 import FolderPicker from './FolderPicker'
 
@@ -28,6 +31,7 @@ const CharacterActionsMenu: React.FC<CharacterActionsMenuProps> = ({
     children,
 }) => {
     const { t } = useTranslation()
+    const { color } = Theme.useTheme()
     const path = usePathname()
     const router = useRouter()
     const folderPickerRef = useBottomSheetRef()
@@ -41,6 +45,7 @@ const CharacterActionsMenu: React.FC<CharacterActionsMenuProps> = ({
     const setInstruct = Instructs.useInstruct((state) => state.load)
     const setConnection = useConnectionStore((state) => state.setActiveConnection)
     const setSampler = useSamplerStore((state) => state.setCurrentConfig)
+    const selectCharacterCard = Characters.useCharacterState((state) => state.setCard)
 
     const handleOpenChat = async () => {
         if (navigationPending.current || path === '/chat' || !character.id) return
@@ -85,8 +90,6 @@ const CharacterActionsMenu: React.FC<CharacterActionsMenuProps> = ({
             navigationPending.current = false
         }
     }
-
-    const selectCharacterCard = Characters.useCharacterState((state) => state.setCard)
 
     const handleDeleteCard = (close: () => void) => {
         close()
@@ -156,8 +159,11 @@ const CharacterActionsMenu: React.FC<CharacterActionsMenuProps> = ({
             <Pressable
                 accessibilityRole="button"
                 disabled={path !== '/'}
-                onPress={() => toggleSelection(character.id)}
-                style={({ pressed }) => pressed && { opacity: 0.7 }}>
+                onPress={() => {
+                    triggerSelectionHaptic()
+                    toggleSelection(character.id)
+                }}
+                style={({ pressed }) => [styles.rowPressArea, pressed && styles.pressed]}>
                 <View pointerEvents="none">{children}</View>
             </Pressable>
         )
@@ -165,54 +171,72 @@ const CharacterActionsMenu: React.FC<CharacterActionsMenuProps> = ({
 
     return (
         <>
-            <ContextMenu disabled={path !== '/'} placement="center">
-                <ContextMenu.Trigger onPress={handleOpenChat} longPress delayLongPress={300}>
+            <View style={styles.rowContainer}>
+                <Pressable
+                    accessibilityRole="button"
+                    disabled={path !== '/'}
+                    delayLongPress={300}
+                    onPress={handleOpenChat}
+                    onLongPress={() => {
+                        triggerSelectionHaptic()
+                        enterSelectionMode(character.id)
+                    }}
+                    style={({ pressed }) => [styles.rowPressArea, pressed && styles.pressed]}>
                     <View pointerEvents="none">{children}</View>
-                </ContextMenu.Trigger>
-                <ContextMenu.Body>
-                    <ContextMenu.Button
-                        label={t('common.actions.edit', 'Edit')}
-                        icon="edit"
-                        closeOnPress={false}
-                        onPress={handleEditCard}
-                    />
-                    <ContextMenu.Button
-                        label={t('common.actions.clone', 'Clone')}
-                        icon="copy"
-                        closeOnPress={false}
-                        onPress={handleDuplicateCard}
-                    />
-                    <ContextMenu.Button
-                        label={
-                            character.isPinned
-                                ? t('character.list.actions.unpin', 'Unpin')
-                                : t('character.list.actions.pin', 'Pin')
-                        }
-                        icon="pushpin"
-                        closeOnPress={false}
-                        onPress={handleTogglePin}
-                    />
-                    <ContextMenu.Button
-                        label={t('character.folders.actions.moveToFolder', 'Move to Folder')}
-                        icon="folder"
-                        closeOnPress={false}
-                        onPress={handleMoveToFolder}
-                    />
-                    <ContextMenu.Button
-                        label={t('character.folders.actions.select', 'Select')}
-                        icon="check"
-                        closeOnPress={false}
-                        onPress={handleSelect}
-                    />
-                    <ContextMenu.Button
-                        label={t('common.actions.delete', 'Delete')}
-                        icon="delete"
-                        closeOnPress={false}
-                        onPress={handleDeleteCard}
-                        variant="warning"
-                    />
-                </ContextMenu.Body>
-            </ContextMenu>
+                </Pressable>
+
+                <ContextMenu disabled={path !== '/'} placement="left">
+                    <ContextMenu.Trigger
+                        hitSlop={8}
+                        accessibilityLabel={t('character.list.actions.more', 'Character actions')}
+                        style={styles.trailingActionButton}>
+                        <AntDesign name="more" size={18} color={color.text._400} />
+                    </ContextMenu.Trigger>
+                    <ContextMenu.Body>
+                        <ContextMenu.Button
+                            label={t('common.actions.edit', 'Edit')}
+                            icon="edit"
+                            closeOnPress={false}
+                            onPress={handleEditCard}
+                        />
+                        <ContextMenu.Button
+                            label={t('common.actions.clone', 'Clone')}
+                            icon="copy"
+                            closeOnPress={false}
+                            onPress={handleDuplicateCard}
+                        />
+                        <ContextMenu.Button
+                            label={
+                                character.isPinned
+                                    ? t('character.list.actions.unpin', 'Unpin')
+                                    : t('character.list.actions.pin', 'Pin')
+                            }
+                            icon="pushpin"
+                            closeOnPress={false}
+                            onPress={handleTogglePin}
+                        />
+                        <ContextMenu.Button
+                            label={t('character.folders.actions.moveToFolder', 'Move to Folder')}
+                            icon="folder"
+                            closeOnPress={false}
+                            onPress={handleMoveToFolder}
+                        />
+                        <ContextMenu.Button
+                            label={t('character.folders.actions.select', 'Select')}
+                            icon="check"
+                            closeOnPress={false}
+                            onPress={handleSelect}
+                        />
+                        <ContextMenu.Button
+                            label={t('common.actions.delete', 'Delete')}
+                            icon="delete"
+                            closeOnPress={false}
+                            onPress={handleDeleteCard}
+                            variant="warning"
+                        />
+                    </ContextMenu.Body>
+                </ContextMenu>
+            </View>
 
             <FolderPicker
                 ref={folderPickerRef}
@@ -224,3 +248,24 @@ const CharacterActionsMenu: React.FC<CharacterActionsMenuProps> = ({
 }
 
 export default CharacterActionsMenu
+
+const styles = StyleSheet.create({
+    rowContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+    },
+    rowPressArea: {
+        flex: 1,
+    },
+    trailingActionButton: {
+        width: 36,
+        height: 40,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 4,
+    },
+    pressed: {
+        opacity: 0.75,
+    },
+})

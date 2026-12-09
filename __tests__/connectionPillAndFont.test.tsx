@@ -22,6 +22,7 @@ import {
     cleanLocalModelFilename,
     extractRemoteModelName,
     getRemoteConnectionLabel,
+    getRemoteConnectionParts,
 } from '../lib/utils/connectionDisplay'
 import { copyFile, deleteFile, fileExists, makeDirectory } from '../lib/utils/File'
 
@@ -285,12 +286,72 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
         ).toBe('OpenRouter • deepseek-chat')
 
         expect(
+            getRemoteConnectionParts(
+                {
+                    id: 1,
+                    friendlyName: 'RomMiUi',
+                    configName: 'OpenRouter',
+                    model: { id: 'anthropic/claude-3.5-sonnet' },
+                    endpoint: '',
+                    modelEndpoint: '',
+                    prefill: '',
+                    firstMessage: '',
+                    key: '',
+                },
+                {
+                    version: 1,
+                    name: 'OpenRouter',
+                    ui: { display: { name: 'OpenRouter' } },
+                    model: {
+                        useModelContextLength: true,
+                        nameParser: 'id',
+                        contextSizeParser: '',
+                        modelListParser: '',
+                    },
+                } as any
+            )
+        ).toEqual({
+            providerLabel: 'OpenRouter • RomMiUi',
+            modelLabel: 'anthropic/claude-3.5-sonnet',
+        })
+
+        expect(
             cleanLocalModelFilename({
                 file: '',
                 file_path: 'file:///storage/emulated/0/models/Qwen2.5-7B-Q4_K_M.gguf',
                 name: 'N/A',
             })
         ).toBe('Qwen2.5-7B-Q4_K_M.gguf')
+        expect(
+            getRemoteConnectionParts(
+                {
+                    id: 1,
+                    friendlyName: 'RomMiUi',
+                    configName: 'OpenRouter',
+                    model: { id: 'anthropic/claude-3.5-sonnet' },
+                    endpoint: '',
+                    modelEndpoint: '',
+                    prefill: '',
+                    firstMessage: '',
+                    key: '',
+                },
+                {
+                    version: 1,
+                    name: 'OpenRouter',
+                    ui: { display: { name: 'OpenRouter' } },
+                    model: {
+                        useModelContextLength: true,
+                        nameParser: 'id',
+                        contextSizeParser: '',
+                        modelListParser: '',
+                    },
+                } as any
+            )
+        ).toEqual({
+            providerLabel: 'OpenRouter • RomMiUi',
+            modelLabel: 'anthropic/claude-3.5-sonnet',
+        })
+
         expect(
             cleanLocalModelFilename({
                 file: 'folder/My%20Model.gguf',
@@ -300,13 +361,19 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
         ).toBe('My Model.gguf')
     })
 
-    test('ActiveConnectionPill displays active/empty states and routes to connections or models', () => {
+    test('ActiveConnectionPill displays two-line active/empty states and routes to connections or models', () => {
+        const findStatusDot = (root: any) =>
+            root
+                .findByType('AnimatedPressable')
+                .findAllByType('View')
+                .find((node: any) => StyleSheet.flatten(node.props.style)?.borderRadius === 999)
+
         mockAppMode = 'remote'
         mockActiveConnection = {
             id: 1,
-            friendlyName: 'OpenRouter',
-            configName: 'OpenAI',
-            model: 'deepseek-chat',
+            friendlyName: 'RomMiUi',
+            configName: 'OpenRouter',
+            model: 'anthropic/claude-3.5-sonnet',
         }
         let renderer: any
         act(() => {
@@ -314,13 +381,15 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
         })
 
         const pill = renderer.root.findByType('AnimatedPressable')
-        const dot = pill.findAllByType('View')[0]
-        const text = pill.findByType('Text')
-        expect(StyleSheet.flatten(pill.props.style).borderRadius).toBe(999)
+        const dot = findStatusDot(renderer.root)
+        const texts = pill.findAllByType('Text')
+        expect(StyleSheet.flatten(pill.props.style).borderRadius).toBe(12)
         expect(StyleSheet.flatten(dot.props.style).backgroundColor).toBe(STATUS_DOT_ACTIVE)
-        expect(text.props.children).toBe('OpenRouter • deepseek-chat')
-        expect(text.props.numberOfLines).toBe(1)
-        expect(text.props.ellipsizeMode).toBe('tail')
+        expect(texts[0].props.children).toBe('OpenRouter • RomMiUi')
+        expect(texts[0].props.numberOfLines).toBe(1)
+        expect(texts[1].props.children).toBe('anthropic/claude-3.5-sonnet')
+        expect(texts[1].props.numberOfLines).toBe(2)
+        expect(texts[1].props.ellipsizeMode).toBe('tail')
         pill.props.onPress()
         expect(mockRouterPush).toHaveBeenCalledWith('/connections')
 
@@ -329,14 +398,15 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
         act(() => {
             renderer.update(<ActiveConnectionPill />)
         })
-        expect(
-            StyleSheet.flatten(
-                renderer.root.findByType('AnimatedPressable').findAllByType('View')[0].props.style
-            ).backgroundColor
-        ).toBe(STATUS_DOT_INACTIVE)
-        expect(renderer.root.findByType('Text').props.children).toBe('No Remote Connection')
+        expect(StyleSheet.flatten(findStatusDot(renderer.root).props.style).backgroundColor).toBe(
+            STATUS_DOT_INACTIVE
+        )
+        expect(renderer.root.findAllByType('Text').map((n: any) => n.props.children)).toEqual([
+            'Remote API',
+            'No Remote Connection',
+        ])
 
-        // Local configured -> green dot + cleaned filename -> navigates to /models
+        // Local configured -> green dot + Local Model header + cleaned filename -> navigates to /models
         mockAppMode = 'local'
         mockLoadedModel = {
             file: 'dir/sub/Llama-3.2-3B-Q4.gguf',
@@ -346,12 +416,13 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
         act(() => {
             renderer.update(<ActiveConnectionPill />)
         })
-        expect(
-            StyleSheet.flatten(
-                renderer.root.findByType('AnimatedPressable').findAllByType('View')[0].props.style
-            ).backgroundColor
-        ).toBe(STATUS_DOT_ACTIVE)
-        expect(renderer.root.findByType('Text').props.children).toBe('Llama-3.2-3B-Q4.gguf')
+        expect(StyleSheet.flatten(findStatusDot(renderer.root).props.style).backgroundColor).toBe(
+            STATUS_DOT_ACTIVE
+        )
+        expect(renderer.root.findAllByType('Text').map((n: any) => n.props.children)).toEqual([
+            'Local Model',
+            'Llama-3.2-3B-Q4.gguf',
+        ])
         renderer.root.findByType('AnimatedPressable').props.onPress()
         expect(mockRouterPush).toHaveBeenCalledWith('/models')
 
@@ -361,12 +432,13 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
         act(() => {
             renderer.update(<ActiveConnectionPill />)
         })
-        expect(
-            StyleSheet.flatten(
-                renderer.root.findByType('AnimatedPressable').findAllByType('View')[0].props.style
-            ).backgroundColor
-        ).toBe(STATUS_DOT_INACTIVE)
-        expect(renderer.root.findByType('Text').props.children).toBe('No Local Model Selected')
+        expect(StyleSheet.flatten(findStatusDot(renderer.root).props.style).backgroundColor).toBe(
+            STATUS_DOT_INACTIVE
+        )
+        expect(renderer.root.findAllByType('Text').map((n: any) => n.props.children)).toEqual([
+            'Local Model',
+            'No Local Model Selected',
+        ])
 
         expect(useRouter).toHaveBeenCalled()
         act(() => renderer.unmount())

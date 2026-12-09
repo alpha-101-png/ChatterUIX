@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
     Pressable,
@@ -21,6 +21,7 @@ import BottomSheet, { BottomSheetHeader, useBottomSheetRef } from '@components/v
 import BottomSheetControls, { BottomSheetButton } from '@components/views/BottomSheetControls'
 import { EdgeFadeScrollView } from '@components/views/EdgeFade'
 import ListCard from '@components/views/ListCard'
+import { getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 import Animated, { useAnimatedStyle, useSharedValue, ZoomIn } from 'react-native-reanimated'
@@ -47,6 +48,7 @@ export type ListEditorSheetProps<T> = {
     confirmLabel?: string
     multiline?: boolean
     viewStyle?: StyleProp<ViewStyle>
+    renderTrigger?: (open: () => void) => ReactNode
 }
 
 // Show whitespace without changing the value passed to createItem/onChangeValue.
@@ -71,6 +73,7 @@ const ListEditorSheet = <T,>({
     confirmLabel,
     multiline = false,
     viewStyle,
+    renderTrigger,
 }: ListEditorSheetProps<T>) => {
     const { t } = useTranslation()
     const { color } = Theme.useTheme()
@@ -116,9 +119,9 @@ const ListEditorSheet = <T,>({
     const hiddenCount = value.length - preview.length
     const groupStyle: ViewStyle = {
         flexShrink: 1,
-        borderWidth: 1,
-        borderColor: color.neutral._300,
-        borderRadius: 8,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: getSurfaceHairlineColor(color),
+        borderRadius: 10,
         paddingHorizontal: 10,
         paddingVertical: 10,
         rowGap: 10,
@@ -127,7 +130,7 @@ const ListEditorSheet = <T,>({
         flexDirection: 'row',
         alignItems: 'center',
         columnGap: 8,
-        backgroundColor: color.neutral._200,
+        backgroundColor: color.neutral._300,
         borderRadius: 8,
         paddingHorizontal: 10,
         paddingVertical: 8,
@@ -175,78 +178,90 @@ const ListEditorSheet = <T,>({
     }
 
     return (
-        <View style={[{ rowGap: 8 }, viewStyle]}>
-            {((showLabel && title) || description) && (
-                <View style={{ rowGap: 4 }}>
-                    {showLabel && title && <TText>{title}</TText>}
-                    {description && (
-                        <TText color="400" size={12}>
-                            {description}
-                        </TText>
-                    )}
-                </View>
-            )}
-            <ListCard
-                active={false}
-                style={{
-                    alignItems: 'center',
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                    columnGap: 12,
-                }}>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('common.actions.edit')}
-                    style={StyleSheet.absoluteFill}
-                    onPress={() => sheet.current?.open()}
-                />
-                <EdgeFadeScrollView
-                    containerStyle={{ flex: 1, maxHeight: 160 }}
-                    nestedScrollEnabled
-                    style={{ flexGrow: 0, maxHeight: 160 }}
-                    contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                    {preview.map((item) => (
-                        <View
-                            pointerEvents="none"
-                            key={keyExtractor(item)}
-                            style={[itemStyle, { maxWidth: '100%' }]}>
-                            <TText numberOfLines={1}>{previewText(labelExtractor(item))}</TText>
-                        </View>
-                    ))}
-                    {value.length === 0 && (
-                        <View pointerEvents="none">
-                            <TText color="400">
-                                {emptyLabel ?? t('common.emptyStates.noItems')}
-                            </TText>
+        <View style={renderTrigger ? undefined : [{ rowGap: 8 }, viewStyle]}>
+            {renderTrigger ? (
+                renderTrigger(() => sheet.current?.open())
+            ) : (
+                <>
+                    {((showLabel && title) || description) && (
+                        <View style={{ rowGap: 4 }}>
+                            {showLabel && title && <TText>{title}</TText>}
+                            {description && (
+                                <TText color="400" size={12}>
+                                    {description}
+                                </TText>
+                            )}
                         </View>
                     )}
-                    {hiddenCount > 0 && (
-                        <ThemedButton
-                            label={`+${hiddenCount}`}
-                            variant="secondary"
-                            level="muted"
-                            viewStyle={{ paddingHorizontal: 8, paddingVertical: 8 }}
-                            onPress={() => setExpanded(true)}
+                    <ListCard
+                        active={false}
+                        style={{
+                            alignItems: 'center',
+                            paddingHorizontal: 12,
+                            paddingVertical: 10,
+                            columnGap: 12,
+                        }}>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('common.actions.edit')}
+                            style={StyleSheet.absoluteFill}
+                            onPress={() => sheet.current?.open()}
                         />
-                    )}
-                    {expanded && canExpand && (
+                        <EdgeFadeScrollView
+                            containerStyle={{ flex: 1, maxHeight: 160 }}
+                            nestedScrollEnabled
+                            style={{ flexGrow: 0, maxHeight: 160 }}
+                            contentContainerStyle={{
+                                flexDirection: 'row',
+                                flexWrap: 'wrap',
+                                gap: 6,
+                            }}>
+                            {preview.map((item) => (
+                                <View
+                                    pointerEvents="none"
+                                    key={keyExtractor(item)}
+                                    style={[itemStyle, { maxWidth: '100%' }]}>
+                                    <TText numberOfLines={1}>
+                                        {previewText(labelExtractor(item))}
+                                    </TText>
+                                </View>
+                            ))}
+                            {value.length === 0 && (
+                                <View pointerEvents="none">
+                                    <TText color="400">
+                                        {emptyLabel ?? t('common.emptyStates.noItems')}
+                                    </TText>
+                                </View>
+                            )}
+                            {hiddenCount > 0 && (
+                                <ThemedButton
+                                    label={`+${hiddenCount}`}
+                                    variant="secondary"
+                                    level="muted"
+                                    viewStyle={{ paddingHorizontal: 8, paddingVertical: 8 }}
+                                    onPress={() => setExpanded(true)}
+                                />
+                            )}
+                            {expanded && canExpand && (
+                                <IconButton
+                                    iconName="left"
+                                    variant="secondary"
+                                    iconSize={16}
+                                    viewStyle={{ paddingHorizontal: 8 }}
+                                    level="muted"
+                                    accessibilityLabel={t('common.actions.collapse')}
+                                    onPress={() => setExpanded(false)}
+                                />
+                            )}
+                        </EdgeFadeScrollView>
                         <IconButton
-                            iconName="left"
-                            variant="secondary"
-                            iconSize={16}
-                            viewStyle={{ paddingHorizontal: 8 }}
-                            level="muted"
-                            accessibilityLabel={t('common.actions.collapse')}
-                            onPress={() => setExpanded(false)}
+                            iconName="edit"
+                            accessibilityLabel={t('common.actions.edit')}
+                            onPress={() => sheet.current?.open()}
                         />
-                    )}
-                </EdgeFadeScrollView>
-                <IconButton
-                    iconName="edit"
-                    accessibilityLabel={t('common.actions.edit')}
-                    onPress={() => sheet.current?.open()}
-                />
-            </ListCard>
+                    </ListCard>
+                </>
+            )}
             <BottomSheet
                 ref={sheet}
                 sheetStyle={{ maxHeight: '90%' }}

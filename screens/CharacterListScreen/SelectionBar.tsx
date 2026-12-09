@@ -10,6 +10,7 @@ import { Characters } from '@lib/state/characters'
 import { useSelectionStore } from '@lib/state/characters/selectionStore'
 import { useCharacterSortStore } from '@lib/state/characters/sortStore'
 import { Logger } from '@lib/state/Logger'
+import { getContrastingColor, getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 import FolderPicker from './FolderPicker'
@@ -17,11 +18,14 @@ import FolderPicker from './FolderPicker'
 type SelectionBarProps = {
     /** All character IDs currently visible in the list (for "Select All"). */
     allCharacterIds: number[]
+    bottomInset?: number
 }
 
-const SelectionBar: React.FC<SelectionBarProps> = ({ allCharacterIds }) => {
+const SelectionBar: React.FC<SelectionBarProps> = ({ allCharacterIds, bottomInset = 0 }) => {
     const { t } = useTranslation()
     const { color } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
+    const primaryForeground = getContrastingColor(color.primary._500)
     const folderPickerRef = useBottomSheetRef()
     const currentFolderId = useCharacterSortStore((state) => state.currentFolderId)
     const [exportProgress, setExportProgress] = useState<{
@@ -128,8 +132,9 @@ const SelectionBar: React.FC<SelectionBarProps> = ({ allCharacterIds }) => {
                 style={[
                     styles.container,
                     {
-                        backgroundColor: color.neutral._100,
-                        borderTopColor: color.neutral._200,
+                        backgroundColor: color.neutral._200,
+                        borderTopColor: hairlineColor,
+                        paddingBottom: 12 + bottomInset,
                     },
                 ]}>
                 {/* Top row: count + Select All / Deselect All + Cancel */}
@@ -183,7 +188,7 @@ const SelectionBar: React.FC<SelectionBarProps> = ({ allCharacterIds }) => {
                         label={t('character.selection.moveToFolder', 'Move to Folder')}
                         onPress={handleMove}
                         backgroundColor={color.primary._500}
-                        foregroundColor={color.text._100}
+                        foregroundColor={primaryForeground}
                         disabled={selectedIds.length === 0 || isExporting}
                     />
                     <ActionPill
@@ -192,7 +197,7 @@ const SelectionBar: React.FC<SelectionBarProps> = ({ allCharacterIds }) => {
                         onPress={() => {
                             void handleExport()
                         }}
-                        backgroundColor={color.neutral._200}
+                        backgroundColor={color.neutral._300}
                         foregroundColor={color.text._100}
                         disabled={selectedIds.length === 0 || isExporting}
                     />
@@ -200,7 +205,7 @@ const SelectionBar: React.FC<SelectionBarProps> = ({ allCharacterIds }) => {
                         icon="delete"
                         label={t('character.selection.delete', 'Delete')}
                         onPress={handleDelete}
-                        backgroundColor={color.neutral._200}
+                        backgroundColor={color.neutral._300}
                         foregroundColor={color.error._300}
                         disabled={selectedIds.length === 0 || isExporting}
                     />
@@ -285,8 +290,8 @@ const ActionPill: React.FC<ActionPillProps> = ({
 const styles = StyleSheet.create({
     container: {
         paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderTopWidth: 1,
+        paddingTop: 12,
+        borderTopWidth: StyleSheet.hairlineWidth,
         rowGap: 10,
     },
     topRow: {

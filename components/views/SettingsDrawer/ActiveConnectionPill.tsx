@@ -9,8 +9,9 @@ import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { Llama } from '@lib/engine/Local/LlamaLocal'
 import { useActiveConnection } from '@lib/hooks/ActiveConnection'
 import { useAppModeStore } from '@lib/state/AppMode'
+import { getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
-import { cleanLocalModelFilename, getRemoteConnectionLabel } from '@lib/utils/connectionDisplay'
+import { cleanLocalModelFilename, getRemoteConnectionParts } from '@lib/utils/connectionDisplay'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 export const STATUS_DOT_ACTIVE = '#34D399'
@@ -19,7 +20,8 @@ export const STATUS_DOT_INACTIVE = '#FBBF24'
 const ActiveConnectionPill = () => {
     const { t } = useTranslation()
     const router = useRouter()
-    const { color, fontSize } = Theme.useTheme()
+    const { color, fontSize, borderRadius } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     const appMode = useAppModeStore((state) => state.appMode)
     const { activeConnection, activeTemplate } = useActiveConnection()
     const loadedModel = Llama.useLlamaModelStore((state) => state.model)
@@ -27,18 +29,29 @@ const ActiveConnectionPill = () => {
     const springPress = useSpringPress()
 
     const isRemote = appMode === 'remote'
-    const remoteLabel = getRemoteConnectionLabel(activeConnection, activeTemplate)
+    const remoteParts = getRemoteConnectionParts(activeConnection, activeTemplate)
     const localLabel = cleanLocalModelFilename(loadedModel ?? lastModel)
 
-    const isConfigured = isRemote ? !!remoteLabel : !!localLabel
-    const displayLabel = isRemote
-        ? (remoteLabel ?? t('appMode.connectionPill.noRemoteConnection', 'No Remote Connection'))
+    const isConfigured = isRemote
+        ? !!(remoteParts.providerLabel || remoteParts.modelLabel)
+        : !!localLabel
+
+    const line1Text = isRemote
+        ? (remoteParts.providerLabel ?? t('appMode.connectionPill.remoteConnection', 'Remote API'))
+        : t('appMode.connectionPill.localModel', 'Local Model')
+
+    const line2Text = isRemote
+        ? (remoteParts.modelLabel ??
+          (isConfigured
+              ? (remoteParts.providerLabel ??
+                t('appMode.connectionPill.noModelSelected', 'No Model Selected'))
+              : t('appMode.connectionPill.noRemoteConnection', 'No Remote Connection')))
         : (localLabel ?? t('appMode.connectionPill.noLocalModel', 'No Local Model Selected'))
 
     return (
         <AnimatedPressable
             accessibilityRole="button"
-            accessibilityLabel={displayLabel}
+            accessibilityLabel={`${line1Text}: ${line2Text}`}
             onPressIn={springPress.onPressIn}
             onPressOut={springPress.onPressOut}
             onPress={() => {
@@ -49,29 +62,50 @@ const ActiveConnectionPill = () => {
                 styles.pill,
                 {
                     backgroundColor: color.neutral._200,
-                    borderColor: color.neutral._300,
+                    borderColor: hairlineColor,
+                    borderRadius: borderRadius.l,
                 },
                 springPress.animatedStyle,
             ]}>
-            <View
-                style={[
-                    styles.dot,
-                    { backgroundColor: isConfigured ? STATUS_DOT_ACTIVE : STATUS_DOT_INACTIVE },
-                ]}
-            />
-            <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={[
-                    styles.label,
-                    {
-                        color: isConfigured ? color.text._200 : color.text._400,
-                        fontSize: fontSize.s,
-                    },
-                ]}>
-                {displayLabel}
-            </Text>
-            <AntDesign name="right" size={11} color={color.text._400} />
+            <View style={styles.textColumn}>
+                <View style={styles.providerRow}>
+                    <View
+                        style={[
+                            styles.dot,
+                            {
+                                backgroundColor: isConfigured
+                                    ? STATUS_DOT_ACTIVE
+                                    : STATUS_DOT_INACTIVE,
+                            },
+                        ]}
+                    />
+                    <Text
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                        style={[
+                            styles.providerLabel,
+                            {
+                                color: color.text._400,
+                                fontSize: fontSize.s,
+                            },
+                        ]}>
+                        {line1Text}
+                    </Text>
+                </View>
+                <Text
+                    numberOfLines={2}
+                    ellipsizeMode="tail"
+                    style={[
+                        styles.modelLabel,
+                        {
+                            color: isConfigured ? color.text._100 : color.text._400,
+                            fontSize: fontSize.m,
+                        },
+                    ]}>
+                    {line2Text}
+                </Text>
+            </View>
+            <AntDesign name="right" size={12} color={color.text._400} />
         </AnimatedPressable>
     )
 }
@@ -82,21 +116,33 @@ const styles = StyleSheet.create({
     pill: {
         flexDirection: 'row',
         alignItems: 'center',
-        columnGap: 8,
-        borderRadius: 999,
+        columnGap: 10,
         borderWidth: StyleSheet.hairlineWidth,
         paddingHorizontal: 12,
-        paddingVertical: 8,
+        paddingVertical: 10,
         marginHorizontal: 12,
         marginBottom: 10,
     },
+    textColumn: {
+        flex: 1,
+        rowGap: 3,
+    },
+    providerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        columnGap: 6,
+    },
     dot: {
-        width: 8,
-        height: 8,
+        width: 7,
+        height: 7,
         borderRadius: 999,
     },
-    label: {
+    providerLabel: {
         flex: 1,
         fontWeight: '500',
+    },
+    modelLabel: {
+        fontWeight: '600',
+        lineHeight: 19,
     },
 })

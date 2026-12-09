@@ -6,7 +6,7 @@ import ThemedButton from '@components/buttons/ThemedButton'
 import SectionTitle from '@components/text/SectionTitle'
 import TText from '@components/text/TText'
 import { ChatStyle } from '@lib/state/ChatStyle'
-import { getContrastingColor } from '@lib/theme/contrast'
+import { getContrastingColor, getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import {
     importCustomFont,
@@ -27,6 +27,7 @@ const FONT_PRESET_FALLBACK: readonly ChatStyle.ChatFontPreset[] = [
 const ChatFontSettings = () => {
     const { t } = useTranslation()
     const { color, spacing, borderRadius, fontSize: themeFontSize } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     const chatStyle = ChatStyle.useChatStyle()
     const activePreset: ChatStyle.ChatFontPreset = chatStyle?.chatFontPreset ?? 'default'
     const customFontFilename = chatStyle?.customFontFilename ?? null
@@ -70,7 +71,7 @@ const ChatFontSettings = () => {
                 styles.card,
                 {
                     backgroundColor: color.neutral._200,
-                    borderColor: color.neutral._300,
+                    borderColor: hairlineColor,
                     borderRadius: borderRadius.l,
                     padding: spacing.l,
                     rowGap: spacing.l,
@@ -107,7 +108,7 @@ const ChatFontSettings = () => {
                                     backgroundColor: selected
                                         ? color.primary._500
                                         : color.neutral._100,
-                                    borderColor: selected ? color.primary._500 : color.neutral._300,
+                                    borderColor: selected ? color.primary._500 : hairlineColor,
                                     opacity: pressed ? 0.8 : 1,
                                 },
                             ]}>
@@ -144,7 +145,7 @@ const ChatFontSettings = () => {
                         styles.customFileRow,
                         {
                             backgroundColor: color.neutral._100,
-                            borderColor: color.neutral._300,
+                            borderColor: hairlineColor,
                             borderRadius: borderRadius.m,
                             paddingHorizontal: spacing.m,
                             paddingVertical: spacing.sm,
@@ -174,7 +175,7 @@ const ChatFontSettings = () => {
                     styles.previewBox,
                     {
                         backgroundColor: color.neutral._100,
-                        borderColor: color.neutral._300,
+                        borderColor: hairlineColor,
                         borderRadius: borderRadius.m,
                         padding: spacing.l,
                     },
@@ -216,7 +217,7 @@ export default ChatFontSettings
 
 const styles = StyleSheet.create({
     card: {
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
     },
     pillRow: {
         flexDirection: 'row',
@@ -225,7 +226,7 @@ const styles = StyleSheet.create({
     },
     presetPill: {
         borderRadius: 999,
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
         paddingHorizontal: 12,
         paddingVertical: 8,
     },
@@ -236,7 +237,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         columnGap: 8,
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
     },
     customFileName: {
         flex: 1,
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     previewBox: {
-        borderWidth: 1,
+        borderWidth: StyleSheet.hairlineWidth,
         rowGap: 6,
     },
 })

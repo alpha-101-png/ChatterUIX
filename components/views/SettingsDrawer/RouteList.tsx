@@ -6,11 +6,12 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import Animated, { Easing, FadeInUp, SlideInLeft } from 'react-native-reanimated'
 
-import { EdgeFadeFlatList } from '@components/views/EdgeFade'
+import { EdgeFadeScrollView } from '@components/views/EdgeFade'
 import { useSpringPress } from '@lib/animations/useSpringPress'
 import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { AppSettings } from '@lib/constants/appSettings'
 import { useAppMode } from '@lib/state/AppMode'
+import { getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
@@ -30,53 +31,56 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
     const router = useRouter()
     const [expanded, setExpanded] = useState(false)
     const { color } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     const springPress = useSpringPress()
 
     return (
         <Animated.View
-            key={index}
-            entering={SlideInLeft.duration(500 + index * 30)
-                .withInitialValues({ originX: index * -150 + -400 })
+            entering={SlideInLeft.duration(360 + index * 25)
+                .withInitialValues({ originX: index * -120 - 320 })
                 .easing(Easing.out(Easing.exp))}>
             <AnimatedPressable
                 onPressIn={springPress.onPressIn}
                 onPressOut={springPress.onPressOut}
-                style={[styles.largeButton, springPress.animatedStyle]}
+                style={[styles.rowButton, springPress.animatedStyle]}
                 onPress={() => {
                     triggerSelectionHaptic()
                     if (Array.isArray(item.path)) setExpanded(!expanded)
                     else router.push(item.path)
                 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <AntDesign size={24} name={item.icon ?? 'question'} color={color.text._400} />
-                    <Text style={styles.largeButtonText}>{item.name}</Text>
+                <View style={styles.rowLeft}>
+                    <AntDesign size={19} name={item.icon ?? 'question'} color={color.text._400} />
+                    <Text style={styles.rowText} numberOfLines={1}>
+                        {item.name}
+                    </Text>
                 </View>
                 {Array.isArray(item.path) && (
                     <AntDesign
-                        style={{ padding: 16 }}
-                        size={16}
+                        size={13}
                         name={expanded ? 'up' : 'down'}
                         color={color.text._400}
                     />
                 )}
             </AnimatedPressable>
             {Array.isArray(item.path) && expanded && (
-                <View>
-                    {item.path.map((subitem, index) => (
-                        <View key={index} style={{ flexDirection: 'row' }}>
+                <View style={layoutStyles.submenuContainer}>
+                    {item.path.map((subitem, subIndex) => (
+                        <View key={`${subitem.name}-${subIndex}`} style={layoutStyles.submenuRow}>
                             <Animated.View
                                 entering={FadeInUp.duration(150).easing(Easing.out(Easing.exp))}
                                 style={{
-                                    width: 30,
-                                    borderRightWidth: 2,
-                                    borderColor: color.text._700,
+                                    width: 22,
+                                    borderRightWidth: StyleSheet.hairlineWidth,
+                                    borderColor: hairlineColor,
                                     maxHeight:
-                                        Array.isArray(item.path) && item.path.length - 1 === index
+                                        Array.isArray(item.path) && item.path.length - 1 === subIndex
                                             ? '50%'
                                             : 'auto',
                                 }}
                             />
-                            <DrawerButton item={subitem} index={index} />
+                            <View style={{ flex: 1 }}>
+                                <DrawerButton item={subitem} index={subIndex} />
+                            </View>
                         </View>
                     ))}
                 </View>
@@ -87,39 +91,94 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
 
 const RouteList = () => {
     const { t } = useTranslation()
+    const { color } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     const [devMode] = useMMKVBoolean(AppSettings.DevMode)
     const { appMode } = useAppMode()
-    const paths = getPaths(appMode === 'remote', t)
+
+    const primaryPaths = getPrimaryPaths(appMode === 'remote', t)
+    const utilityPaths = getUtilityPaths(t)
     const testScreensLink: ButtonData = {
         name: t('navigation.dev_tests'),
         path: '/testScreens',
         icon: 'experiment',
     }
+    const visibleUtilities = __DEV__ || devMode ? [...utilityPaths, testScreensLink] : utilityPaths
+
     return (
-        <EdgeFadeFlatList
+        <EdgeFadeScrollView
             containerStyle={{ flex: 1 }}
             showsVerticalScrollIndicator={false}
-            data={__DEV__ || devMode ? [...paths, testScreensLink] : paths}
-            renderItem={({ item, index }) => <DrawerButton item={item} index={index} />}
-            keyExtractor={(item) => `${item.path}:${item.name}`}
-        />
+            contentContainerStyle={layoutStyles.scrollContent}>
+            <View style={layoutStyles.sectionGroup}>
+                {primaryPaths.map((item, index) => (
+                    <DrawerButton key={`${String(item.path)}:${item.name}`} item={item} index={index} />
+                ))}
+            </View>
+
+            <View style={layoutStyles.bottomUtilitySection}>
+                <View style={[layoutStyles.divider, { backgroundColor: hairlineColor }]} />
+                <View style={layoutStyles.sectionGroup}>
+                    {visibleUtilities.map((item, index) => (
+                        <DrawerButton
+                            key={`${String(item.path)}:${item.name}`}
+                            item={item}
+                            index={primaryPaths.length + index}
+                        />
+                    ))}
+                </View>
+            </View>
+        </EdgeFadeScrollView>
     )
 }
 
 export default RouteList
 
+const layoutStyles = StyleSheet.create({
+    scrollContent: {
+        flexGrow: 1,
+        justifyContent: 'space-between',
+        paddingVertical: 4,
+    },
+    sectionGroup: {
+        rowGap: 2,
+    },
+    bottomUtilitySection: {
+        marginTop: 8,
+    },
+    divider: {
+        height: StyleSheet.hairlineWidth,
+        marginHorizontal: 16,
+        marginBottom: 8,
+    },
+    submenuContainer: {
+        paddingLeft: 8,
+    },
+    submenuRow: {
+        flexDirection: 'row',
+    },
+})
+
 const useStyles = () => {
     const { color, spacing, fontSize } = Theme.useTheme()
     return StyleSheet.create({
-        largeButtonText: {
-            fontSize: fontSize.xl,
-            paddingVertical: spacing.l,
-            paddingLeft: spacing.xl,
+        rowText: {
+            fontSize: fontSize.l,
+            fontWeight: '500',
             color: color.text._100,
+            flexShrink: 1,
         },
 
-        largeButton: {
-            paddingLeft: spacing.xl,
+        rowLeft: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            columnGap: 14,
+            flex: 1,
+        },
+
+        rowButton: {
+            paddingHorizontal: spacing.xl,
+            paddingVertical: 11,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -127,7 +186,7 @@ const useStyles = () => {
     })
 }
 
-const getPaths = (remote: boolean, t: (input: string) => string): ButtonData[] => [
+const getPrimaryPaths = (remote: boolean, t: (input: string) => string): ButtonData[] => [
     remote
         ? {
               name: t('navigation.api'),
@@ -170,6 +229,14 @@ const getPaths = (remote: boolean, t: (input: string) => string): ButtonData[] =
         path: '/tts',
         icon: 'sound',
     },
+]
+
+const getUtilityPaths = (t: (input: string) => string): ButtonData[] => [
+    {
+        name: t('navigation.settings'),
+        path: '/settings',
+        icon: 'setting',
+    },
     {
         name: t('navigation.logs'),
         path: '/logs',
@@ -179,10 +246,5 @@ const getPaths = (remote: boolean, t: (input: string) => string): ButtonData[] =
         name: t('navigation.about'),
         path: '/about',
         icon: 'info-circle',
-    },
-    {
-        name: t('navigation.settings'),
-        path: '/settings',
-        icon: 'setting',
     },
 ]

@@ -9,7 +9,7 @@ const SettingsPage = ({ title, children }: { title: string; children: ReactNode 
         <HeaderTitle title={title} />
         <KeyboardAwareScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: 16, rowGap: 8, paddingBottom: 32 }}>
+            contentContainerStyle={{ padding: 16, rowGap: 10, paddingBottom: 32 }}>
             {children}
         </KeyboardAwareScrollView>
     </SafeAreaView>

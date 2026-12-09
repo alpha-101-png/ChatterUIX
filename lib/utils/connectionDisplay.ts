@@ -52,6 +52,30 @@ export const getRemoteConnectionLabel = (
 }
 
 /**
+ * Splits active Remote connection details into provider/profile metadata (line 1)
+ * and the active model name (line 2) for two-line status pills.
+ */
+export const getRemoteConnectionParts = (
+    activeConnection?: Connection,
+    activeTemplate?: APIConfiguration
+): { providerLabel: string | null; modelLabel: string | null } => {
+    if (!activeConnection) return { providerLabel: null, modelLabel: null }
+    const templateName = activeTemplate?.ui?.display?.name?.trim()
+    const configName = activeConnection.configName?.trim()
+    const friendlyName = activeConnection.friendlyName?.trim()
+    const baseProvider = templateName || configName || null
+    const providerLabel =
+        baseProvider && friendlyName && baseProvider !== friendlyName
+            ? `${baseProvider} • ${friendlyName}`
+            : friendlyName || baseProvider || null
+    const modelLabel = extractRemoteModelName(
+        activeConnection.model,
+        activeTemplate?.model?.nameParser
+    )
+    return { providerLabel, modelLabel }
+}
+
+/**
  * Extracts and cleans the filename (without directory paths) for a local GGUF model.
  */
 export const cleanLocalModelFilename = (

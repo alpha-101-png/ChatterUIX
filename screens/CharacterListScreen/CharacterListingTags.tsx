@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
-import { Theme } from '@lib/theme/ThemeManager'
 import IconButton from '@components/buttons/IconButton'
 import ThemedButton from '@components/buttons/ThemedButton'
+import { getSurfaceHairlineColor, withAlpha } from '@lib/theme/contrast'
+import { Theme } from '@lib/theme/ThemeManager'
 
 type CharacterListingTagsProps = {
     tags: string[]
@@ -51,10 +52,10 @@ const CharacterListingTags: React.FC<CharacterListingTagsProps> = ({
                         <Text
                             style={{
                                 color: color.text._200,
-                                fontSize: fontSize.m,
-                                borderWidth: 1,
-                                borderColor: color.primary._200,
-                                backgroundColor: color.primary._100,
+                                fontSize: fontSize.s,
+                                borderWidth: StyleSheet.hairlineWidth,
+                                borderColor: getSurfaceHairlineColor(color),
+                                backgroundColor: withAlpha(color.primary._500, 0.14),
                                 paddingHorizontal: spacing.l,
                                 paddingVertical: spacing.s,
                                 borderRadius: borderRadius.xl,
