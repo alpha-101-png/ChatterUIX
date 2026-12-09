@@ -32,7 +32,9 @@ const ChatFontSettings = () => {
     const activePreset: ChatStyle.ChatFontPreset = chatStyle?.chatFontPreset ?? 'default'
     const customFontFilename = chatStyle?.customFontFilename ?? null
     const customFontDisplayName = chatStyle?.customFontDisplayName ?? null
+    const customFontFamily = chatStyle?.customFontFamily ?? null
     const customFontLoaded = useCustomFontRuntime((state) => state.customFontLoaded)
+    const loadedFontFamily = useCustomFontRuntime((state) => state.loadedFontFamily)
     const activeFontFamily = useChatFontFamily()
 
     const presets = ChatStyle.FONT_PRESETS ?? FONT_PRESET_FALLBACK
@@ -94,7 +96,8 @@ const ChatFontSettings = () => {
                     const selected = activePreset === preset
                     const pillFontFamily = ChatStyle.resolveChatFontFamily?.(
                         preset,
-                        customFontLoaded
+                        customFontLoaded,
+                        customFontFamily ?? loadedFontFamily
                     )
                     return (
                         <Pressable
@@ -120,8 +123,8 @@ const ChatFontSettings = () => {
                                         color: selected
                                             ? getContrastingColor(color.primary._500)
                                             : color.text._200,
-                                        ...(pillFontFamily ? { fontFamily: pillFontFamily } : {}),
                                     },
+                                    pillFontFamily ? { fontFamily: pillFontFamily } : undefined,
                                 ]}>
                                 {presetLabels[preset]}
                             </Text>
@@ -184,25 +187,29 @@ const ChatFontSettings = () => {
                     {t('settings.appearance.font.previewLabel', 'Live Font Preview')}
                 </TText>
                 <Text
-                    style={{
-                        color: color.text._100,
-                        fontSize: previewSize,
-                        lineHeight: previewSize * 1.45,
-                        ...(activeFontFamily ? { fontFamily: activeFontFamily } : {}),
-                    }}>
+                    style={[
+                        {
+                            color: color.text._100,
+                            fontSize: previewSize,
+                            lineHeight: previewSize * 1.45,
+                        },
+                        activeFontFamily ? { fontFamily: activeFontFamily } : undefined,
+                    ]}>
                     {t(
                         'settings.appearance.font.previewSample',
                         '“Every word carries its own rhythm—even across late-night stories.”'
                     )}
                 </Text>
                 <Text
-                    style={{
-                        color: color.text._400,
-                        fontSize: Math.max(ChatStyle.MIN_FONT_SIZE, previewSize - 1),
-                        fontStyle: 'italic',
-                        lineHeight: previewSize * 1.35,
-                        ...(activeFontFamily ? { fontFamily: activeFontFamily } : {}),
-                    }}>
+                    style={[
+                        {
+                            color: color.text._400,
+                            fontSize: Math.max(ChatStyle.MIN_FONT_SIZE, previewSize - 1),
+                            fontStyle: 'italic',
+                            lineHeight: previewSize * 1.35,
+                        },
+                        activeFontFamily ? { fontFamily: activeFontFamily } : undefined,
+                    ]}>
                     {t(
                         'settings.appearance.font.previewDialogue',
                         'The lantern flickered softly as the next chapter began.'

@@ -348,17 +348,19 @@ const ChatInput = () => {
                 <AnimatedTextInput
                     layout={XAxisOnlyTransition}
                     ref={inputRef}
-                    style={{
-                        color: color.text._100,
-                        backgroundColor: inputBackgroundColor,
-                        flex: 1,
-                        borderWidth: 2,
-                        borderColor: activeProvider ? color.primary._300 : color.primary._100,
-                        borderRadius: borderRadius.l,
-                        paddingHorizontal: spacing.m,
-                        paddingVertical: spacing.m,
-                        ...(chatFontFamily ? { fontFamily: chatFontFamily } : {}),
-                    }}
+                    style={[
+                        {
+                            color: color.text._100,
+                            backgroundColor: inputBackgroundColor,
+                            flex: 1,
+                            borderWidth: 2,
+                            borderColor: activeProvider ? color.primary._300 : color.primary._100,
+                            borderRadius: borderRadius.l,
+                            paddingHorizontal: spacing.m,
+                            paddingVertical: spacing.m,
+                        },
+                        chatFontFamily ? { fontFamily: chatFontFamily } : undefined,
+                    ]}
                     onPress={() => {
                         setHideOptions(!!newMessage)
                     }}

@@ -30,9 +30,16 @@ export namespace ChatStyle {
         bolder: 200,
     }
 
+    export const deriveCustomFontFamily = (filename: string | null | undefined): string | null => {
+        if (!filename) return null
+        const match = /^custom-font-(\d+)\./i.exec(filename)
+        return match ? `ChatterUIXFont_${match[1]}` : CUSTOM_CHAT_FONT_FAMILY
+    }
+
     export const resolveChatFontFamily = (
         preset: ChatFontPreset | undefined,
-        customFontLoaded: boolean
+        customFontLoaded: boolean,
+        customFontFamily?: string | null
     ): string | undefined => {
         switch (preset) {
             case 'sans':
@@ -54,7 +61,9 @@ export namespace ChatStyle {
                     default: 'monospace',
                 })
             case 'custom':
-                return customFontLoaded ? CUSTOM_CHAT_FONT_FAMILY : undefined
+                return customFontLoaded
+                    ? customFontFamily || CUSTOM_CHAT_FONT_FAMILY
+                    : undefined
             case 'default':
             default:
                 return undefined
@@ -67,10 +76,15 @@ export namespace ChatStyle {
         chatFontPreset: ChatFontPreset
         customFontFilename: string | null
         customFontDisplayName: string | null
+        customFontFamily: string | null
         setTextWeight: (mode: TextWeight) => void
         setFontSize: (size: FontSize) => void
         setChatFontPreset: (preset: ChatFontPreset) => void
-        setCustomFont: (filename: string | null, displayName: string | null) => void
+        setCustomFont: (
+            filename: string | null,
+            displayName: string | null,
+            fontFamily?: string | null
+        ) => void
         clearCustomFont: () => void
         getModifiedFontSize: (size: number) => number
     }
@@ -83,19 +97,24 @@ export namespace ChatStyle {
                 chatFontPreset: 'default',
                 customFontFilename: null,
                 customFontDisplayName: null,
+                customFontFamily: null,
                 setTextWeight: (textWeight) => set({ textWeight }),
                 setFontSize: (fontSize) => set({ fontSize }),
                 setChatFontPreset: (chatFontPreset) => set({ chatFontPreset }),
-                setCustomFont: (customFontFilename, customFontDisplayName) =>
+                setCustomFont: (customFontFilename, customFontDisplayName, customFontFamily) =>
                     set({
                         customFontFilename,
                         customFontDisplayName,
+                        customFontFamily: customFontFilename
+                            ? customFontFamily ?? deriveCustomFontFamily(customFontFilename)
+                            : null,
                         chatFontPreset: customFontFilename ? 'custom' : get().chatFontPreset,
                     }),
                 clearCustomFont: () =>
                     set((state) => ({
                         customFontFilename: null,
                         customFontDisplayName: null,
+                        customFontFamily: null,
                         chatFontPreset:
                             state.chatFontPreset === 'custom' ? 'default' : state.chatFontPreset,
                     })),
@@ -106,28 +125,36 @@ export namespace ChatStyle {
             {
                 name: Storage.ChatStyle,
                 storage: createMMKVStorage(),
-                version: 2,
+                version: 3,
                 partialize: (state) => ({
                     textWeight: state.textWeight,
                     fontSize: state.fontSize,
                     chatFontPreset: state.chatFontPreset,
                     customFontFilename: state.customFontFilename,
                     customFontDisplayName: state.customFontDisplayName,
+                    customFontFamily: state.customFontFamily,
                 }),
                 migrate: (persistedState, version) => {
                     const state =
                         persistedState && typeof persistedState === 'object'
                             ? (persistedState as Record<string, unknown>)
                             : {}
-                    if (version < 2) {
+                    if (version < 3) {
+                        const customFontFilename =
+                            (state.customFontFilename as string | null | undefined) ?? null
+                        const existingFamily =
+                            typeof state.customFontFamily === 'string' && state.customFontFamily
+                                ? state.customFontFamily
+                                : null
                         return {
                             ...state,
                             chatFontPreset:
                                 (state.chatFontPreset as ChatFontPreset | undefined) ?? 'default',
-                            customFontFilename:
-                                (state.customFontFilename as string | null | undefined) ?? null,
+                            customFontFilename,
                             customFontDisplayName:
                                 (state.customFontDisplayName as string | null | undefined) ?? null,
+                            customFontFamily:
+                                existingFamily ?? deriveCustomFontFamily(customFontFilename),
                         }
                     }
                     return state

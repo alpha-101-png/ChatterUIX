@@ -2,7 +2,7 @@ import { getDocumentAsync } from 'expo-document-picker'
 import * as Font from 'expo-font'
 import { useRouter } from 'expo-router'
 import React, { act } from 'react'
-import { Platform, StyleSheet } from 'react-native'
+import { Alert, Platform, StyleSheet } from 'react-native'
 
 import ChatFontSettings from '../components/settings/ChatFontSettings'
 import ActiveConnectionPill, {
@@ -24,7 +24,14 @@ import {
     getRemoteConnectionLabel,
     getRemoteConnectionParts,
 } from '../lib/utils/connectionDisplay'
-import { copyFile, deleteFile, fileExists, makeDirectory } from '../lib/utils/File'
+import {
+    copyFile,
+    deleteFile,
+    directoryExists,
+    fileExists,
+    listFiles,
+    makeDirectory,
+} from '../lib/utils/File'
 
 const mockRouterPush = jest.fn()
 const mockSetAppMode = jest.fn()
@@ -87,7 +94,9 @@ jest.mock('../lib/utils/File', () => ({
     AppDirectory: { Fonts: 'file:///docs/fonts/', Assets: 'file:///docs/appAssets/' },
     copyFile: jest.fn().mockResolvedValue(true),
     deleteFile: jest.fn().mockReturnValue(true),
+    directoryExists: jest.fn().mockReturnValue(true),
     fileExists: jest.fn().mockReturnValue(true),
+    listFiles: jest.fn().mockReturnValue([]),
     makeDirectory: jest.fn().mockResolvedValue(undefined),
 }))
 
@@ -238,14 +247,21 @@ beforeEach(() => {
     mockActiveTemplate = undefined
     mockLoadedModel = undefined
     mockLastModel = undefined
-    useCustomFontRuntime.setState({ customFontLoaded: false })
+    useCustomFontRuntime.setState({
+        customFontLoaded: false,
+        loadedFontFamily: null,
+        fontVersion: 0,
+    })
     ChatStyle.useChatStyle.setState({
         textWeight: 'normal',
         fontSize: 'm',
         chatFontPreset: 'default',
         customFontFilename: null,
         customFontDisplayName: null,
+        customFontFamily: null,
     })
+    jest.mocked(directoryExists).mockReturnValue(true)
+    jest.mocked(listFiles).mockReturnValue([])
     jest.mocked(fileExists).mockReturnValue(true)
     jest.mocked(copyFile).mockResolvedValue(true)
     jest.mocked(Font.loadAsync).mockResolvedValue(undefined)
@@ -446,14 +462,14 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
 })
 
 describe('Chat Font presets, custom font import/startup, and Markdown styling', () => {
-    test('imports a .ttf font file, loads ChatterUIXCustomFont, activates custom preset, and supports removal', async () => {
+    test('imports a .ttf font file with unique filename/family, activates custom preset, replaces cleanly, and supports removal', async () => {
         jest.mocked(getDocumentAsync).mockResolvedValueOnce({
             canceled: false,
             assets: [
                 {
                     name: 'Lora-Regular.ttf',
                     uri: 'file:///cache/Lora-Regular.ttf',
-                    mimeType: 'font/ttf',
+                    mimeType: 'application/octet-stream',
                     lastModified: 1,
                 },
             ],
@@ -461,44 +477,119 @@ describe('Chat Font presets, custom font import/startup, and Markdown styling', 
 
         const ok = await importCustomFont()
         expect(ok).toBe(true)
+        expect(getDocumentAsync).toHaveBeenCalledWith({
+            copyToCacheDirectory: true,
+            type: '*/*',
+        })
         expect(makeDirectory).toHaveBeenCalledWith(AppDirectory.Fonts)
+
+        const firstFilename = ChatStyle.useChatStyle.getState().customFontFilename
+        const firstFamily = ChatStyle.useChatStyle.getState().customFontFamily
+        expect(firstFilename).toMatch(/^custom-font-\d+\.ttf$/)
+        expect(firstFamily).toMatch(/^ChatterUIXFont_\d+$/)
         expect(copyFile).toHaveBeenCalledWith({
             from: 'file:///cache/Lora-Regular.ttf',
-            to: `${AppDirectory.Fonts}custom-chat-font.ttf`,
+            to: `${AppDirectory.Fonts}${firstFilename}`,
         })
         expect(Font.loadAsync).toHaveBeenCalledWith({
-            ChatterUIXCustomFont: `${AppDirectory.Fonts}custom-chat-font.ttf`,
+            [firstFamily!]: `${AppDirectory.Fonts}${firstFilename}`,
         })
         expect(ChatStyle.useChatStyle.getState().chatFontPreset).toBe('custom')
-        expect(ChatStyle.useChatStyle.getState().customFontFilename).toBe('custom-chat-font.ttf')
         expect(ChatStyle.useChatStyle.getState().customFontDisplayName).toBe('Lora-Regular.ttf')
         expect(useCustomFontRuntime.getState().customFontLoaded).toBe(true)
+        expect(useCustomFontRuntime.getState().fontVersion).toBe(1)
+
+        // Importing a replacement font uses a brand-new family key and deletes the older font file
+        jest.mocked(listFiles).mockReturnValueOnce([firstFilename!])
+        jest.mocked(getDocumentAsync).mockResolvedValueOnce({
+            canceled: false,
+            assets: [
+                {
+                    name: 'Story-Display.OTF',
+                    uri: 'file:///cache/Story-Display.otf',
+                    mimeType: 'application/octet-stream',
+                    lastModified: 2,
+                },
+            ],
+        })
+        expect(await importCustomFont()).toBe(true)
+        const secondFilename = ChatStyle.useChatStyle.getState().customFontFilename
+        const secondFamily = ChatStyle.useChatStyle.getState().customFontFamily
+        expect(secondFilename).toMatch(/^custom-font-\d+\.otf$/)
+        expect(secondFilename).not.toBe(firstFilename)
+        expect(secondFamily).not.toBe(firstFamily)
+        expect(deleteFile).toHaveBeenCalledWith(`${AppDirectory.Fonts}${firstFilename}`)
+        expect(useCustomFontRuntime.getState().fontVersion).toBe(2)
 
         removeCustomFont()
-        expect(deleteFile).toHaveBeenCalledWith(`${AppDirectory.Fonts}custom-chat-font.ttf`)
+        expect(deleteFile).toHaveBeenCalledWith(`${AppDirectory.Fonts}${secondFilename}`)
         expect(ChatStyle.useChatStyle.getState().chatFontPreset).toBe('default')
         expect(ChatStyle.useChatStyle.getState().customFontFilename).toBeNull()
+        expect(ChatStyle.useChatStyle.getState().customFontFamily).toBeNull()
         expect(useCustomFontRuntime.getState().customFontLoaded).toBe(false)
     })
 
-    test('loadSavedCustomFont loads saved font on startup and falls back to default when missing', async () => {
+    test('importCustomFont alerts on unsupported file extensions and surfaces load failures', async () => {
+        const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+
+        jest.mocked(getDocumentAsync).mockResolvedValueOnce({
+            canceled: false,
+            assets: [
+                {
+                    name: 'readme.pdf',
+                    uri: 'file:///cache/readme.pdf',
+                    mimeType: 'application/pdf',
+                    lastModified: 1,
+                },
+            ],
+        })
+        expect(await importCustomFont()).toBe(false)
+        expect(alertSpy).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.stringMatching(/\.ttf|\.otf/i)
+        )
+        expect(copyFile).not.toHaveBeenCalled()
+
+        alertSpy.mockClear()
+        jest.mocked(getDocumentAsync).mockResolvedValueOnce({
+            canceled: false,
+            assets: [
+                {
+                    name: 'Corrupt.ttf',
+                    uri: 'file:///cache/Corrupt.ttf',
+                    mimeType: 'application/octet-stream',
+                    lastModified: 1,
+                },
+            ],
+        })
+        jest.mocked(Font.loadAsync).mockRejectedValueOnce(new Error('Invalid SFNT table'))
+        expect(await importCustomFont()).toBe(false)
+        expect(alertSpy).toHaveBeenCalledWith('Font Import Failed', 'Invalid SFNT table')
+
+        alertSpy.mockRestore()
+    })
+
+    test('loadSavedCustomFont loads saved font on startup under saved customFontFamily and increments fontVersion', async () => {
         ChatStyle.useChatStyle.setState({
             chatFontPreset: 'custom',
-            customFontFilename: 'custom-chat-font.otf',
+            customFontFilename: 'custom-font-1700000000000.otf',
             customFontDisplayName: 'Story.otf',
+            customFontFamily: 'ChatterUIXFont_1700000000000',
         })
         jest.mocked(fileExists).mockReturnValueOnce(true)
-        expect(await loadSavedCustomFont()).toBe(true)
+        expect(await loadSavedCustomFont({ onlyIfActive: true })).toBe(true)
         expect(Font.loadAsync).toHaveBeenCalledWith({
-            ChatterUIXCustomFont: `${AppDirectory.Fonts}custom-chat-font.otf`,
+            ChatterUIXFont_1700000000000: `${AppDirectory.Fonts}custom-font-1700000000000.otf`,
         })
         expect(useCustomFontRuntime.getState().customFontLoaded).toBe(true)
+        expect(useCustomFontRuntime.getState().fontVersion).toBe(1)
 
         // Missing on disk -> graceful fallback to 'default'
         jest.mocked(fileExists).mockReturnValueOnce(false)
-        expect(await loadSavedCustomFont()).toBe(false)
+        expect(await loadSavedCustomFont({ onlyIfActive: true })).toBe(false)
         expect(ChatStyle.useChatStyle.getState().chatFontPreset).toBe('default')
         expect(ChatStyle.useChatStyle.getState().customFontFilename).toBeNull()
+        expect(ChatStyle.useChatStyle.getState().customFontFamily).toBeNull()
         expect(useCustomFontRuntime.getState().customFontLoaded).toBe(false)
     })
 
@@ -527,15 +618,22 @@ describe('Chat Font presets, custom font import/startup, and Markdown styling', 
         expect(StyleSheet.flatten(capturedStyle.code_block).fontFamily).toBe(expectedCodeMono)
         expect(StyleSheet.flatten(capturedStyle.fence).fontFamily).toBe(expectedCodeMono)
 
-        // Activate loaded custom font
+        // Activate loaded custom font with dynamic family key
         act(() => {
-            useCustomFontRuntime.setState({ customFontLoaded: true })
+            useCustomFontRuntime.setState({
+                customFontLoaded: true,
+                loadedFontFamily: 'ChatterUIXFont_1700000000001',
+                fontVersion: 1,
+            })
             ChatStyle.useChatStyle.setState({
                 chatFontPreset: 'custom',
-                customFontFilename: 'custom-chat-font.ttf',
+                customFontFilename: 'custom-font-1700000000001.ttf',
+                customFontFamily: 'ChatterUIXFont_1700000000001',
             })
         })
-        expect(StyleSheet.flatten(capturedStyle.paragraph).fontFamily).toBe('ChatterUIXCustomFont')
+        expect(StyleSheet.flatten(capturedStyle.paragraph).fontFamily).toBe(
+            'ChatterUIXFont_1700000000001'
+        )
         expect(StyleSheet.flatten(capturedStyle.code_inline).fontFamily).toBe(expectedCodeMono)
 
         act(() => renderer.unmount())
@@ -573,6 +671,38 @@ describe('Chat Font presets, custom font import/startup, and Markdown styling', 
             children: '“Every word carries its own rhythm—even across late-night stories.”',
         })
         expect(StyleSheet.flatten(sampleNode.props.style).fontFamily).toBe(expectedMono)
+
+        act(() => renderer.unmount())
+    })
+
+    test('mounted components re-render reactively once startup custom font finishes loading', async () => {
+        ChatStyle.useChatStyle.setState({
+            chatFontPreset: 'custom',
+            customFontFilename: 'custom-font-1700000000099.ttf',
+            customFontDisplayName: 'Lora.ttf',
+            customFontFamily: 'ChatterUIXFont_1700000000099',
+        })
+
+        let capturedStyle: any
+        const Probe = () => {
+            capturedStyle = MarkdownStyle.useMarkdownStyle()
+            return null
+        }
+
+        let renderer: any
+        act(() => {
+            renderer = create(<Probe />)
+        })
+
+        expect(StyleSheet.flatten(capturedStyle.paragraph).fontFamily).toBeUndefined()
+
+        await act(async () => {
+            await loadSavedCustomFont({ onlyIfActive: true })
+        })
+
+        expect(StyleSheet.flatten(capturedStyle.paragraph).fontFamily).toBe(
+            'ChatterUIXFont_1700000000099'
+        )
 
         act(() => renderer.unmount())
     })

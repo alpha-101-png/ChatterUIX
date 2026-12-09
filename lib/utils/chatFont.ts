@@ -1,77 +1,145 @@
-import { getDocumentAsync } from 'expo-document-picker'
+import * as DocumentPicker from 'expo-document-picker'
 import * as Font from 'expo-font'
 import { t } from 'i18next'
+import { Alert } from 'react-native'
 import { create } from 'zustand'
 
 import { AppDirectory } from '@lib/constants/directories'
 import { ChatStyle } from '@lib/state/ChatStyle'
 import { Logger } from '@lib/state/Logger'
-import { copyFile, deleteFile, fileExists, makeDirectory } from '@lib/utils/File'
+import {
+    copyFile,
+    deleteFile,
+    directoryExists,
+    fileExists,
+    fileInfo,
+    listFiles,
+    makeDirectory,
+} from '@lib/utils/File'
 
-export const FONT_PICKER_MIME_TYPES = [
-    'font/ttf',
-    'font/otf',
-    'font/sfnt',
-    'application/font-sfnt',
-    'application/x-font-ttf',
-    'application/x-font-opentype',
-    'application/vnd.ms-opentype',
-    'font/*',
-]
+export const FONT_PICKER_MIME_TYPES = '*/*'
 
 type CustomFontRuntimeState = {
     customFontLoaded: boolean
+    loadedFontFamily: string | null
+    fontVersion: number
+    setCustomFontReady: (fontFamily: string | null) => void
     setCustomFontLoaded: (loaded: boolean) => void
 }
 
 export const useCustomFontRuntime = create<CustomFontRuntimeState>()((set) => ({
     customFontLoaded: false,
-    setCustomFontLoaded: (customFontLoaded) => set({ customFontLoaded }),
+    loadedFontFamily: null,
+    fontVersion: 0,
+    setCustomFontReady: (fontFamily) =>
+        set((state) => ({
+            customFontLoaded: Boolean(fontFamily),
+            loadedFontFamily: fontFamily,
+            fontVersion: state.fontVersion + 1,
+        })),
+    setCustomFontLoaded: (customFontLoaded) =>
+        set((state) => ({
+            customFontLoaded,
+            loadedFontFamily: customFontLoaded ? state.loadedFontFamily : null,
+            fontVersion: state.fontVersion + 1,
+        })),
 }))
 
 export const getCustomFontUri = (filename: string) => `${AppDirectory.Fonts}${filename}`
 
-const extractFontExtension = (nameOrUri: string): '.ttf' | '.otf' | null => {
-    const cleaned = nameOrUri.split(/[?#]/)[0].toLowerCase()
+export const ensureFileUri = (uri: string): string => {
+    if (!uri) return uri
+    if (uri.startsWith('file:///')) return uri
+    if (uri.startsWith('file:/')) return `file:///${uri.replace(/^file:\/+/, '')}`
+    if (/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(uri) || uri.startsWith('content://')) {
+        return uri
+    }
+    return uri.startsWith('/') ? `file://${uri}` : `file:///${uri}`
+}
+
+const extractFontExtension = (nameOrUri: string): '.ttf' | '.otf' | '.ttc' | null => {
+    const cleaned = nameOrUri.split(/[?#]/)[0].trim().toLowerCase()
     if (cleaned.endsWith('.ttf')) return '.ttf'
     if (cleaned.endsWith('.otf')) return '.otf'
+    if (cleaned.endsWith('.ttc')) return '.ttc'
     return null
+}
+
+let lastGeneratedTimestamp = 0
+const nextFontTimestamp = (): number => {
+    const now = Date.now()
+    lastGeneratedTimestamp = now > lastGeneratedTimestamp ? now : lastGeneratedTimestamp + 1
+    return lastGeneratedTimestamp
+}
+
+const cleanupOlderCustomFonts = (keepFilename?: string, previousFilename?: string | null) => {
+    try {
+        const filesToDelete = new Set<string>()
+        if (directoryExists?.(AppDirectory.Fonts)) {
+            for (const filename of listFiles?.(AppDirectory.Fonts) ?? []) {
+                if (filename !== keepFilename) {
+                    filesToDelete.add(filename)
+                }
+            }
+        }
+        if (previousFilename && previousFilename !== keepFilename) {
+            filesToDelete.add(previousFilename)
+        }
+        for (const filename of filesToDelete) {
+            deleteFile(getCustomFontUri(filename))
+        }
+    } catch (error) {
+        Logger.warn(`Failed to clean old custom font files: ${String(error)}`)
+    }
 }
 
 /**
  * Loads the persisted custom font from disk on app startup, falling back to
  * `'default'` cleanly if the file is missing or cannot be loaded.
  */
-export const loadSavedCustomFont = async (): Promise<boolean> => {
+export const loadSavedCustomFont = async (options?: {
+    onlyIfActive?: boolean
+}): Promise<boolean> => {
     const store = ChatStyle.useChatStyle
     if (store.persist?.hasHydrated && !store.persist.hasHydrated()) {
         await store.persist.rehydrate()
     }
 
-    const { chatFontPreset, customFontFilename } = store.getState()
+    const { chatFontPreset, customFontFilename, customFontFamily } = store.getState()
+    if (options?.onlyIfActive && chatFontPreset !== 'custom') {
+        return false
+    }
     if (!customFontFilename) {
         if (chatFontPreset === 'custom') {
             store.getState().setChatFontPreset('default')
         }
-        useCustomFontRuntime.getState().setCustomFontLoaded(false)
+        useCustomFontRuntime.getState().setCustomFontReady(null)
         return false
     }
 
-    const fontUri = getCustomFontUri(customFontFilename)
+    const fontUri = ensureFileUri(getCustomFontUri(customFontFilename))
     if (!fileExists(fontUri)) {
         Logger.warn('Saved custom chat font file is missing; falling back to default font.')
         store.getState().clearCustomFont()
-        useCustomFontRuntime.getState().setCustomFontLoaded(false)
+        useCustomFontRuntime.getState().setCustomFontReady(null)
         return false
     }
 
+    const resolvedFamily =
+        customFontFamily ||
+        ChatStyle.deriveCustomFontFamily?.(customFontFilename) ||
+        ChatStyle.CUSTOM_CHAT_FONT_FAMILY
+
     try {
-        await Font.loadAsync({ [ChatStyle.CUSTOM_CHAT_FONT_FAMILY]: fontUri })
-        useCustomFontRuntime.getState().setCustomFontLoaded(true)
+        await Font.loadAsync({ [resolvedFamily]: fontUri })
+        if (!customFontFamily) {
+            store.setState({ customFontFamily: resolvedFamily })
+        }
+        useCustomFontRuntime.getState().setCustomFontReady(resolvedFamily)
         return true
     } catch (error) {
         Logger.warn(`Failed to load saved custom chat font: ${String(error)}`)
-        useCustomFontRuntime.getState().setCustomFontLoaded(false)
+        useCustomFontRuntime.getState().setCustomFontReady(null)
         if (chatFontPreset === 'custom') {
             store.getState().setChatFontPreset('default')
         }
@@ -80,22 +148,26 @@ export const loadSavedCustomFont = async (): Promise<boolean> => {
 }
 
 /**
- * Prompts the user to pick a `.ttf` or `.otf` font file, copies it into
+ * Prompts the user to pick a `.ttf`, `.otf`, or `.ttc` font file, copies it into
  * `${documentDirectory}fonts/`, registers it via `Font.loadAsync`, and activates `'custom'`.
  */
 export const importCustomFont = async (): Promise<boolean> => {
+    let destUri: string | null = null
     try {
-        const result = await getDocumentAsync({
+        const result = await DocumentPicker.getDocumentAsync({
             copyToCacheDirectory: true,
             type: FONT_PICKER_MIME_TYPES,
         })
         if (result.canceled || !result.assets?.[0]) return false
 
         const asset = result.assets[0]
-        const displayName = asset.name || asset.uri.split('/').pop() || 'custom-font'
-        const ext = extractFontExtension(displayName) ?? extractFontExtension(asset.uri)
+        const displayName = asset.name?.trim() || asset.uri.split('/').pop() || 'custom-font'
+        const ext = asset.name?.trim()
+            ? extractFontExtension(asset.name)
+            : extractFontExtension(asset.uri)
         if (!ext) {
-            Logger.errorToast(
+            Alert.alert(
+                'Unsupported Font File',
                 t(
                     'settings.appearance.font.invalidFile',
                     'Please select a valid .ttf or .otf font file.'
@@ -104,55 +176,47 @@ export const importCustomFont = async (): Promise<boolean> => {
             return false
         }
 
+        if (!asset.uri) {
+            throw new Error('Selected font file has no readable URI.')
+        }
+
         await makeDirectory(AppDirectory.Fonts)
 
-        const targetFilename = `custom-chat-font${ext}`
-        const destUri = getCustomFontUri(targetFilename)
         const previousFilename = ChatStyle.useChatStyle.getState().customFontFilename
+        const timestamp = nextFontTimestamp()
+        const targetFilename = `custom-font-${timestamp}${ext}`
+        const targetFamily = `ChatterUIXFont_${timestamp}`
+        destUri = ensureFileUri(getCustomFontUri(targetFilename))
+        const sourceUri = ensureFileUri(asset.uri)
 
         if (fileExists(destUri)) {
             deleteFile(destUri)
         }
 
-        const copied = await copyFile({ from: asset.uri, to: destUri })
-        if (!copied) {
-            deleteFile(destUri)
-            if (previousFilename === targetFilename) {
-                ChatStyle.useChatStyle.getState().clearCustomFont()
-                useCustomFontRuntime.getState().setCustomFontLoaded(false)
-            }
-            Logger.errorToast(t('common.errors.failedToCopy'))
-            return false
+        const copied = await copyFile({ from: sourceUri, to: destUri })
+        if (!copied || !fileExists(destUri)) {
+            throw new Error(t('common.errors.failedToCopy', 'Failed to copy font file.'))
         }
 
-        try {
-            await Font.loadAsync({ [ChatStyle.CUSTOM_CHAT_FONT_FAMILY]: destUri })
-        } catch (error) {
-            deleteFile(destUri)
-            if (previousFilename === targetFilename) {
-                ChatStyle.useChatStyle.getState().clearCustomFont()
-                useCustomFontRuntime.getState().setCustomFontLoaded(false)
-            }
-            Logger.error(`Failed to register custom font: ${String(error)}`)
-            Logger.errorToast(
-                t('settings.appearance.font.loadFailed', 'Could not load the selected font file.')
-            )
-            return false
+        const info = fileInfo?.(destUri)
+        if (info && (!info.exists || (typeof info.size === 'number' && info.size <= 0))) {
+            throw new Error('Copied font file is empty or unreadable.')
         }
 
-        if (previousFilename && previousFilename !== targetFilename) {
-            deleteFile(getCustomFontUri(previousFilename))
-        }
+        await Font.loadAsync({ [targetFamily]: destUri })
 
-        ChatStyle.useChatStyle.getState().setCustomFont(targetFilename, displayName)
-        useCustomFontRuntime.getState().setCustomFontLoaded(true)
+        cleanupOlderCustomFonts(targetFilename, previousFilename)
+        ChatStyle.useChatStyle.getState().setCustomFont(targetFilename, displayName, targetFamily)
+        useCustomFontRuntime.getState().setCustomFontReady(targetFamily)
         Logger.infoToast(t('settings.appearance.font.imported', 'Custom chat font applied!'))
         return true
     } catch (error) {
-        Logger.error(`Failed to import custom font: ${String(error)}`)
-        Logger.errorToast(
-            t('settings.appearance.font.loadFailed', 'Could not load the selected font file.')
-        )
+        if (destUri && fileExists(destUri)) {
+            deleteFile(destUri)
+        }
+        const message = error instanceof Error ? error.message : String(error)
+        Logger.error(`Failed to import custom font: ${message}`)
+        Alert.alert('Font Import Failed', message)
         return false
     }
 }
@@ -162,11 +226,9 @@ export const importCustomFont = async (): Promise<boolean> => {
  */
 export const removeCustomFont = () => {
     const store = ChatStyle.useChatStyle.getState()
-    if (store.customFontFilename) {
-        deleteFile(getCustomFontUri(store.customFontFilename))
-    }
+    cleanupOlderCustomFonts(undefined, store.customFontFilename)
     store.clearCustomFont()
-    useCustomFontRuntime.getState().setCustomFontLoaded(false)
+    useCustomFontRuntime.getState().setCustomFontReady(null)
 }
 
 /**
@@ -175,5 +237,12 @@ export const removeCustomFont = () => {
 export const useChatFontFamily = (): string | undefined => {
     const chatStyle = ChatStyle.useChatStyle()
     const customFontLoaded = useCustomFontRuntime((state) => state.customFontLoaded)
-    return ChatStyle.resolveChatFontFamily?.(chatStyle?.chatFontPreset, customFontLoaded)
+    const loadedFontFamily = useCustomFontRuntime((state) => state.loadedFontFamily)
+    const fontVersion = useCustomFontRuntime((state) => state.fontVersion)
+    void fontVersion
+    return ChatStyle.resolveChatFontFamily?.(
+        chatStyle?.chatFontPreset,
+        customFontLoaded,
+        chatStyle?.customFontFamily ?? loadedFontFamily
+    )
 }

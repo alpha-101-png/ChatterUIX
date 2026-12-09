@@ -288,13 +288,13 @@ const createRenderRules = (selectable = true): Record<string, (...props: any) =>
                                 key={`run-${index}`}
                                 selectable={selectable}
                                 style={[
-                                    styles.textgroup,
                                     {
                                         flexWrap: 'wrap',
                                         width: '100%',
                                         writingDirection: run.direction,
                                         textAlign: isRtl ? 'right' : 'left',
                                     },
+                                    styles.textgroup,
                                 ]}>
                                 {isRtl ? '\u2067' : '\u2066'}
                                 {run.renderedChildren}
@@ -310,7 +310,7 @@ const createRenderRules = (selectable = true): Record<string, (...props: any) =>
                 <Text
                     key={node.key}
                     selectable={selectable}
-                    style={[styles.inline, { flexWrap: 'wrap', width: '100%' }]}>
+                    style={[{ flexWrap: 'wrap', width: '100%' }, styles.inline]}>
                     {children}
                 </Text>
             )

@@ -24,7 +24,7 @@ const Layout = () => {
     const { color } = Theme.useTheme()
     useAppStateNotificationObserver()
     useEffect(() => {
-        void loadSavedCustomFont()
+        void loadSavedCustomFont({ onlyIfActive: true })
     }, [])
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>

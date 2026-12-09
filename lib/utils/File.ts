@@ -127,7 +127,7 @@ export const directoryExists = (path: string) => {
 
 export const copyFile = async ({ from, to }: { from: string; to: string }) => {
     try {
-        new File(from).copy(new File(to))
+        await new File(from).copy(new File(to), { overwrite: true })
         return true
     } catch (e) {
         Logger.error('Failed to copy: ' + e)
@@ -137,7 +137,7 @@ export const copyFile = async ({ from, to }: { from: string; to: string }) => {
 
 export const copyFileSync = ({ from, to }: { from: string; to: string }) => {
     try {
-        new File(from).copy(new File(to))
+        new File(from).copySync(new File(to), { overwrite: true })
         return true
     } catch (e) {
         Logger.error('Failed to copy: ' + e)
@@ -210,7 +210,7 @@ export const fileInfo = (path: string) => {
 }
 
 export const makeDirectory = async (path: string) => {
-    new Directory(path).create({ idempotent: true })
+    new Directory(path).create({ intermediates: true, idempotent: true })
 }
 
 export const readFileMagic = (path: string) => {
