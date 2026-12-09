@@ -306,10 +306,12 @@ export namespace Instructs {
                     const sequence: string[] = []
                     let extras: string[] = []
                     if (instruct.names) {
-                        const userName = Characters.useCharacterState.getState().card?.name
-                        const characterName = Characters.useCharacterState.getState()?.card?.name
-                        if (userName) sequence.push(`${userName} :`)
-                        if (characterName) sequence.push(`${characterName} :`)
+                        const userName = Characters.useUserStore.getState().card?.name?.trim()
+                        const characterName = Characters.useCharacterState
+                            .getState()
+                            ?.card?.name?.trim()
+                        if (userName) sequence.push(`\n${userName}:`)
+                        if (characterName) sequence.push(`\n${characterName}:`)
                     }
 
                     if (instruct.stop_sequence !== '')

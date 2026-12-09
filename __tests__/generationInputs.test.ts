@@ -167,15 +167,18 @@ test('snapshot tokenizer keeps its model even when the selected tokenizer change
     expect(await inputs.tokenizer('hello')).toBe(5)
 })
 
-test('uses the owning chat character and both participant names in stop sequences', () => {
-    const inputs = captureGenerationInputs(10, 'remote')
+test('uses the owning chat character and both participant names in stop sequences while ignoring local instruct stops for remote chat completions', () => {
+    const remoteInputs = captureGenerationInputs(10, 'remote')
     expect(Characters.db.live.card).toHaveBeenCalledWith(1)
-    expect(inputs.stopSequence).toEqual(['User One :', 'Character One :', 'END', 'COMMON'])
-    expect(inputs.instruct.system_prompt_format).toBe('{{system_prompt}} {{elephant}}')
+    expect(remoteInputs.stopSequence).toEqual(['\nUser One:', '\nCharacter One:'])
+    expect(remoteInputs.instruct.system_prompt_format).toBe('{{system_prompt}} {{elephant}}')
     expect(getDataSources).toHaveBeenCalledWith(
         10,
-        expect.objectContaining({ macros: inputs.macros })
+        expect.objectContaining({ macros: remoteInputs.macros })
     )
+
+    const localInputs = captureGenerationInputs(10, 'local')
+    expect(localInputs.stopSequence).toEqual(['\nUser One:', '\nCharacter One:', 'END', 'COMMON'])
 })
 
 test('missing owning chat fails before requesting any sources', () => {

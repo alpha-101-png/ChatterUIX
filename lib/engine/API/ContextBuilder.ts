@@ -20,6 +20,7 @@ import type { ContextStats } from '../generation/contextStatsState'
 
 export type MessageLoader = {
     loadOlder: (remainingTokens: number) => Promise<ChatMessage[]> // chronological order within each older batch
+    loadSummaries?: () => Promise<{ message: ChatMessage; position: number }[]>
 }
 
 export type TokenCache = {
@@ -138,7 +139,8 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
     let hasImage = false
     let completionState: CompletionState = 'initial_completed'
 
-    const contextMessages: ContextMessage[] = []
+    const collected: { order: number; message: ContextMessage }[] = []
+    const summaryBudgetMode = Boolean(messageLoader?.loadSummaries)
 
     /**
      * Shared processor
@@ -146,7 +148,8 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
     const processMessage = async (
         message: ChatMessage,
         index: number,
-        isLast: boolean
+        isLast: boolean,
+        order: number
     ): Promise<boolean> => {
         const swipe = message.swipes.find((item) => item.active)
         if (!swipe) {
@@ -234,7 +237,7 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
             }
         }
 
-        contextMessages.push({ role, content, attachments })
+        collected.push({ order, message: { role, content, attachments } })
 
         totalLength += shardLen
         const summary = params.summaryTokens?.[message.id]
@@ -247,11 +250,37 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
         return true
     }
 
-    // initial message collector
+    // 1. Protect active chat Summaries first (permanent memory blocks).
+    if (messageLoader?.loadSummaries) {
+        const loadedSummaries = await messageLoader.loadSummaries()
+        for (let i = loadedSummaries.length - 1; i >= 0; i--) {
+            const item = loadedSummaries[i]
+            await processMessage(item.message, -1, false, item.position + 0.5)
+        }
+    } else {
+        for (let i = messages.length - 1; i >= 0; i--) {
+            if (messages[i].id <= -10_000) {
+                await processMessage(messages[i], i, false, i)
+            }
+        }
+    }
+
+    // 2. Fill chat history newest-to-oldest without slicing any message in half.
+    const isSummaryMessage = (entry: ChatMessage) => entry.id <= -10_000
     let index = messages.length - 1
 
     for (let i = messages.length - 1; i >= 0; i--) {
-        const success = await processMessage(messages[i], index, i === messages.length - 1)
+        if (isSummaryMessage(messages[i])) {
+            index--
+            continue
+        }
+        const orderKey = summaryBudgetMode ? messages[i].id : i
+        const success = await processMessage(
+            messages[i],
+            index,
+            i === messages.length - 1,
+            orderKey
+        )
 
         if (!success) {
             completionState = 'initial_truncated'
@@ -261,14 +290,16 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
     }
 
     if (messageLoader && completionState === 'initial_completed') {
-        let isLatestMessage = messages.length === 0
+        let isLatestMessage = !messages.some((item) => !isSummaryMessage(item))
+        let olderOrder = -1
         while (true) {
             const batch = await messageLoader.loadOlder(
                 bypassContextLength ? Infinity : Math.max(0, maxLength - totalLength)
             )
 
             for (let i = batch.length - 1; i >= 0; i--) {
-                const success = await processMessage(batch[i], -1, isLatestMessage)
+                const orderKey = summaryBudgetMode ? batch[i].id : olderOrder--
+                const success = await processMessage(batch[i], -1, isLatestMessage, orderKey)
                 isLatestMessage = false
                 if (!success) {
                     completionState = 'loader_truncated'
@@ -285,10 +316,32 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
         }
     }
 
+    const contextMessages: ContextMessage[] = collected
+        .sort((a, b) => a.order - b.order)
+        .map((item) => item.message)
+
     const lastMessageReached =
         completionState === 'loader_completed' || completionState === 'initial_completed'
 
     const pendingInsertions: DataSourceResult[] = []
+
+    const getAfterSystemSeparator = (
+        source: string,
+        hasSystemContent: boolean,
+        endsWithDoubleNewline: boolean,
+        endsWithNewline: boolean
+    ) => {
+        if (source === 'character_examples') {
+            if (!hasSystemContent) return ''
+            if (endsWithDoubleNewline) return ''
+            return endsWithNewline ? '\n' : '\n\n'
+        }
+        return '\n'
+    }
+
+    let simulatedHasSystem = systemPrompt.length > 0
+    let simulatedEndsWithDoubleNewline = systemPrompt.endsWith('\n\n')
+    let simulatedEndsWithNewline = systemPrompt.endsWith('\n')
 
     const runDataSources = async (sources: DataSource[]) => {
         for (const source of sources) {
@@ -303,7 +356,7 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
 
             const results = await source.retrieve(
                 params,
-                [...contextMessages].reverse(),
+                [...contextMessages],
                 maxLength,
                 totalLength,
                 budget,
@@ -312,14 +365,29 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
             // Release the reservation before charging the actual returned content.
             totalLength -= source.tokenBudget
             for (const result of results) {
-                const separatorLength =
+                const isAfterSystem =
                     result.position.type === 'relative' &&
                     result.position.location === 'afterSystem'
-                        ? await tokenizer('\n')
-                        : 0
+                const separator = isAfterSystem
+                    ? getAfterSystemSeparator(
+                          result.source,
+                          simulatedHasSystem,
+                          simulatedEndsWithDoubleNewline,
+                          simulatedEndsWithNewline
+                      )
+                    : ''
+                const separatorLength = separator ? await tokenizer(separator) : 0
                 const length = result.tokenLength + separatorLength
                 if (totalLength + length > maxLength && !bypassContextLength) continue
                 pendingInsertions.push(result)
+                if (isAfterSystem) {
+                    const nextTail = separator + result.content
+                    if (nextTail.length > 0) {
+                        simulatedHasSystem = true
+                        simulatedEndsWithDoubleNewline = nextTail.endsWith('\n\n')
+                        simulatedEndsWithNewline = nextTail.endsWith('\n')
+                    }
+                }
                 totalLength += length
                 dataSourceTokens += length
 
@@ -331,8 +399,6 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
     }
 
     await runDataSources(sortedDataSources)
-
-    contextMessages.reverse()
 
     const insertMessage = (index: number, message: ContextMessage) => {
         contextMessages.splice(index, 0, message)
@@ -358,9 +424,16 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
                     )
                     break
 
-                case 'afterSystem':
-                    systemPrompt += '\n' + insertion.content
+                case 'afterSystem': {
+                    const separator = getAfterSystemSeparator(
+                        insertion.source,
+                        systemPrompt.length > 0,
+                        systemPrompt.endsWith('\n\n'),
+                        systemPrompt.endsWith('\n')
+                    )
+                    systemPrompt += separator + insertion.content
                     break
+                }
             }
 
             continue
@@ -440,7 +513,8 @@ export const buildChatCompletionContext = async (params: ContextBuilderParams) =
             payload.map((item) => {
                 const content = item[feats.contentName]
                 if (typeof content === 'string') return item
-                else return content.filter((item) => item.type === 'text')
+                if (Array.isArray(content)) return content.filter((part) => part.type === 'text')
+                return item
             })
         )
     )
@@ -625,8 +699,56 @@ export const getSystemPrompt = ({
         systemPromptLength += m.length * occurrences
         components.push({ key: m.macro.slice(2, -2), tokens: m.length * occurrences })
     })
-    systemPrompt = applyMacros(systemPrompt, { ...macroValues, ...slots })
+    systemPrompt = renderFormattedSystemPrompt({
+        rawFormat: systemPrompt,
+        slots,
+        macroValues,
+    })
     return { systemPrompt, systemPromptLength, components }
+}
+
+const CANONICAL_DEFAULT_SYSTEM_FORMAT =
+    '{{system_prefix}}{{system_prompt}}\n{{character_desc}}\n{{personality}}\n{{scenario}}\n{{user_desc}}{{system_suffix}}'
+const CANONICAL_DEFAULT_SYSTEM_BODY_FORMAT =
+    '{{system_prompt}}\n{{character_desc}}\n{{personality}}\n{{scenario}}\n{{user_desc}}'
+
+const wrapXmlSection = (tag: string, content: string): string => {
+    const trimmed = content.trim()
+    if (!trimmed) return ''
+    if (new RegExp(`^<${tag}[\\s>]`, 'i').test(trimmed)) return trimmed
+    return `<${tag}>\n${trimmed}\n</${tag}>`
+}
+
+const renderFormattedSystemPrompt = ({
+    rawFormat,
+    slots,
+    macroValues,
+}: {
+    rawFormat: string
+    slots: Record<string, string>
+    macroValues: MacroValues
+}): string => {
+    const normalized = rawFormat.replace(/\r\n/g, '\n').trim()
+    const isFullDefault = normalized === CANONICAL_DEFAULT_SYSTEM_FORMAT
+    const isBodyDefault = normalized === CANONICAL_DEFAULT_SYSTEM_BODY_FORMAT
+
+    if (!isFullDefault && !isBodyDefault) {
+        return applyMacros(rawFormat, { ...macroValues, ...slots })
+    }
+
+    const prefix = isFullDefault ? (slots.system_prefix ?? '') : ''
+    const suffix = isFullDefault ? (slots.system_suffix ?? '') : ''
+    const systemText = applyMacros(slots.system_prompt ?? '', macroValues).trim()
+
+    const sections = [
+        systemText,
+        wrapXmlSection('character_description', slots.character_desc ?? ''),
+        wrapXmlSection('personality', slots.personality ?? ''),
+        wrapXmlSection('scenario', slots.scenario ?? ''),
+        wrapXmlSection('user_persona', slots.user_desc ?? ''),
+    ].filter(Boolean)
+
+    return `${prefix}${sections.join('\n\n')}${suffix}`
 }
 
 const warnNoMessages = () => {

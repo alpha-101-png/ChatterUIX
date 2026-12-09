@@ -16,6 +16,8 @@ type SSEValues = {
 class StreamRecords {
     private pending = ''
     private data: string[] = []
+    private jsonBuffer = ''
+    private inJson = false
     done = false
 
     constructor(private readonly emit: (data: string) => void) {}
@@ -35,18 +37,46 @@ class StreamRecords {
         if (final && !this.done) {
             if (this.pending) this.line(this.pending)
             this.pending = ''
+            if (this.inJson) {
+                const payload = this.jsonBuffer
+                this.jsonBuffer = ''
+                this.inJson = false
+                JSON.parse(payload)
+                this.emit(payload)
+            }
             this.dispatch()
         }
     }
 
     private line(line: string) {
+        if (this.inJson) {
+            this.jsonBuffer += '\n' + line
+            if (this.jsonBuffer.trimEnd().endsWith('}')) {
+                try {
+                    JSON.parse(this.jsonBuffer)
+                    const payload = this.jsonBuffer
+                    this.jsonBuffer = ''
+                    this.inJson = false
+                    this.emit(payload)
+                } catch {}
+            }
+            return
+        }
         if (!line) return this.dispatch()
         if (line.startsWith(':')) return
-        // Ollama and other NDJSON endpoints send one JSON object per line.
+        // Ollama, NDJSON, and non-streaming JSON responses send JSON objects directly.
         if (line.trimStart().startsWith('{')) {
-            JSON.parse(line)
-            this.emit(line)
-            return
+            try {
+                JSON.parse(line)
+                this.emit(line)
+                return
+            } catch {
+                if (this.data.length === 0) {
+                    this.inJson = true
+                    this.jsonBuffer = line
+                    return
+                }
+            }
         }
         const colon = line.indexOf(':')
         const field = colon === -1 ? line : line.slice(0, colon)

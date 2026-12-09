@@ -85,7 +85,20 @@ export const createHistoryReader = ({
     const overrides = new Map(messages.map((message) => [message.id, message]))
     let beforeId: number | undefined
     let exhausted = false
+    let summariesPreloaded = false
     const summaryTokens: Record<number, { summarizedMessages: number; rawHistory: number }> = {}
+    const buildSummaryEntry = (summary: ChatSummary) => {
+        const id = -10_000 - summary.id
+        const stats = Chats.db.query.historyStats(chatId, {
+            throughId: summary.end_entry_id,
+            fromId: summary.start_entry_id,
+        })
+        summaryTokens[id] = {
+            summarizedMessages: stats.messageCount,
+            rawHistory: stats.tokens,
+        }
+        return summaryMessage(id, `[Summary of earlier conversation]\n${summary.content}`)
+    }
     const readWindow = (remainingTokens = Infinity) => {
         if (exhausted) return []
         const hints = Chats.db.query.historyHints(chatId, {
@@ -115,21 +128,23 @@ export const createHistoryReader = ({
                     },
                 }
             }),
-            ...selected
-                .filter((summary) => beforeId === undefined || summary.end_entry_id < beforeId)
-                .map((summary) => ({
-                    position: summary.end_entry_id,
-                    hint: {
-                        id: -10_000 - summary.id,
-                        is_user: true,
-                        tokens: Math.ceil(
-                            `[Summary of earlier conversation]\n${summary.content}`.length / 4
-                        ),
-                        nameTokens: 0,
-                        imageTokens: 0,
-                    },
-                    summary,
-                })),
+            ...(summariesPreloaded
+                ? []
+                : selected
+                      .filter((summary) => beforeId === undefined || summary.end_entry_id < beforeId)
+                      .map((summary) => ({
+                          position: summary.end_entry_id,
+                          hint: {
+                              id: -10_000 - summary.id,
+                              is_user: true,
+                              tokens: Math.ceil(
+                                  `[Summary of earlier conversation]\n${summary.content}`.length / 4
+                              ),
+                              nameTokens: 0,
+                              imageTokens: 0,
+                          },
+                          summary,
+                      }))),
         ].sort((a, b) => b.position - a.position)
         let estimatedTokens = 0
         const window: typeof candidates = []
@@ -167,20 +182,7 @@ export const createHistoryReader = ({
         for (const candidate of window) {
             const summary = candidate.summary
             if (summary) {
-                const stats = Chats.db.query.historyStats(chatId, {
-                    throughId: summary.end_entry_id,
-                    fromId: summary.start_entry_id,
-                })
-                summaryTokens[candidate.hint.id] = {
-                    summarizedMessages: stats.messageCount,
-                    rawHistory: stats.tokens,
-                }
-                result.push(
-                    summaryMessage(
-                        candidate.hint.id,
-                        `[Summary of earlier conversation]\n${summary.content}`
-                    )
-                )
+                result.push(buildSummaryEntry(summary))
             } else {
                 const message =
                     overrides.get(candidate.hint.id) ?? history.snapshots.get(candidate.hint.id)
@@ -188,6 +190,13 @@ export const createHistoryReader = ({
             }
         }
         return result.reverse()
+    }
+    const readSummaries = (): { message: ChatMessage; position: number }[] => {
+        summariesPreloaded = true
+        return selected.map((summary) => ({
+            position: summary.end_entry_id,
+            message: buildSummaryEntry(summary),
+        }))
     }
     const readHints = (remainingTokens: number) =>
         readWindow(remainingTokens)
@@ -202,5 +211,5 @@ export const createHistoryReader = ({
                 ),
             }))
             .reverse()
-    return { read, readHints, summaryTokens }
+    return { read, readHints, readSummaries, summaryTokens }
 }

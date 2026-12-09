@@ -167,3 +167,28 @@ test('logs the pretty-printed request body before fetch only when Context Debugg
         `Raw Request Payload (${values.endpoint}):\n${JSON.stringify(payload, null, 2)}`
     )
 })
+
+test('parses multi-line non-streaming JSON responses cleanly when stream=false', async () => {
+    const prettyResponse = JSON.stringify(
+        {
+            id: 'chatcmpl-1',
+            choices: [{ index: 0, message: { role: 'assistant', content: 'Moonlit Tower' } }],
+        },
+        null,
+        2
+    )
+    respond([encode(prettyResponse.slice(0, 25)), encode(prettyResponse.slice(25))])
+    const stream = new SSEFetch()
+    const output: string[] = []
+    const error = jest.fn()
+    stream.setOnEvent((data) => output.push(data))
+    stream.setOnError(error)
+    await stream.start(values)
+
+    expect(error).not.toHaveBeenCalled()
+    expect(output).toHaveLength(1)
+    expect(JSON.parse(output[0])).toEqual({
+        id: 'chatcmpl-1',
+        choices: [{ index: 0, message: { role: 'assistant', content: 'Moonlit Tower' } }],
+    })
+})

@@ -1,7 +1,11 @@
 import { defaultSamplerConfig, SamplerID } from '../lib/constants/SamplerData'
 import type { APIConfiguration, APIValues } from '../lib/engine/API/APIBuilder.types'
 import { defaultTemplates } from '../lib/engine/API/DefaultAPI'
-import { buildRequest } from '../lib/engine/API/RequestBuilder'
+import {
+    buildRequest,
+    normalizeItalicSpacing,
+    sanitizeOutboundMessages,
+} from '../lib/engine/API/RequestBuilder'
 import type { InstructType } from '../lib/state/Instructs'
 
 const config = (): APIConfiguration => JSON.parse(JSON.stringify(defaultTemplates[0]))
@@ -95,27 +99,73 @@ test('Claude receives the assembled system prompt including card content', async
 })
 
 test.each([
-    { limit: 5, count: 5 },
-    { limit: undefined, count: 7 },
-    { limit: 0, count: 0 },
+    { limit: 5, expectedCount: 4 },
+    { limit: undefined, expectedCount: 4 },
+    { limit: 2, expectedCount: 2 },
+    { limit: 0, expectedCount: 0 },
 ])(
-    'request payload applies stopSequenceLimit=$limit for every generation flow',
-    async ({ limit, count }) => {
+    'OpenAI chat completions caps stop sequences at 4, deduplicates, strips EOS/local stops, and omits empty stop ($limit)',
+    async ({ limit, expectedCount }) => {
         const template = config()
         template.request.stopSequenceLimit = limit
-        const stops = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
-        const result = await buildRequest({
+        const stops = [
+            '</s>',
+            '<|im_end|>',
+            '<|eot_id|>',
+            '### Instruction',
+            'a',
+            'b',
+            'a',
+            'c',
+            'd',
+            'e',
+            'f',
+        ]
+        const result = (await buildRequest({
             apiConfig: template,
             apiValues: values,
             samplers,
-            instruct: {} as InstructType,
-            prompt: 'summarize this history',
-            stopSequence: stops,
-        })
-        expect(result).toHaveProperty(template.request.stopKey, stops.slice(0, count))
-        expect(stops).toHaveLength(7)
+            instruct: { stop_sequence: 'LOCAL_STOP' } as InstructType,
+            prompt: [{ role: 'user', content: 'hello' }],
+            stopSequence: [...stops, 'LOCAL_STOP'],
+        })) as Record<string, unknown>
+        const expected = ['a', 'b', 'c', 'd'].slice(0, expectedCount)
+        if (expected.length === 0) {
+            expect(Object.prototype.hasOwnProperty.call(result, template.request.stopKey)).toBe(
+                false
+            )
+        } else {
+            expect(result).toHaveProperty(template.request.stopKey, expected)
+        }
     }
 )
+
+test('text completions still respects configured stopSequenceLimit while omitting empty stop', async () => {
+    const template = JSON.parse(
+        JSON.stringify(defaultTemplates.find((item) => item.name === 'Text Completions'))
+    ) as APIConfiguration
+    template.request.stopSequenceLimit = 5
+    const stops = ['a', 'b', 'c', 'd', 'e', 'f', 'a']
+    const result = (await buildRequest({
+        apiConfig: template,
+        apiValues: values,
+        samplers,
+        instruct: {} as InstructType,
+        prompt: 'prompt',
+        stopSequence: stops,
+    })) as Record<string, unknown>
+    expect(result).toHaveProperty('stop', ['a', 'b', 'c', 'd', 'e'])
+
+    const emptyResult = (await buildRequest({
+        apiConfig: template,
+        apiValues: values,
+        samplers,
+        instruct: {} as InstructType,
+        prompt: 'prompt',
+        stopSequence: [],
+    })) as Record<string, unknown>
+    expect(Object.prototype.hasOwnProperty.call(emptyResult, 'stop')).toBe(false)
+})
 
 test('custom payload stop macros also respect the provider limit', async () => {
     const template = config()
@@ -273,12 +323,361 @@ test('custom JSON payload strips disabled sampler macros cleanly without leaving
         customPayload:
             '{"temperature": {{temp}}, "top_k": {{top_k}}, "max_tokens": {{generated_length}}}',
     }
-    const result = await request(template, {
+    const result = request(template, {
         ...samplers,
         enabledSamplers: { [SamplerID.TOP_K]: false },
     })
-    expect(JSON.parse(result as string)).toEqual({
+    expect(JSON.parse((await result) as string)).toEqual({
         temperature: 0.75,
         max_tokens: 128,
+    })
+})
+
+describe('Provider-safe reasoning object mapping', () => {
+    const openRouterTemplate = () =>
+        JSON.parse(
+            JSON.stringify(defaultTemplates.find((item) => item.name === 'Open Router'))
+        ) as APIConfiguration
+
+    test('Disabled reasoning effort sets reasoning.enabled=false and omits effort and max_tokens', async () => {
+        const payload = (await request(openRouterTemplate(), {
+            ...samplers,
+            [SamplerID.REASONING_EFFORT]: 'disabled',
+            [SamplerID.REASONING_MAX_TOKENS]: 2048,
+            [SamplerID.REASONING_EXCLUDE]: false,
+            enabledSamplers: {
+                [SamplerID.REASONING_EFFORT]: true,
+                [SamplerID.REASONING_MAX_TOKENS]: true,
+                [SamplerID.REASONING_EXCLUDE]: false,
+            },
+        })) as Record<string, unknown>
+
+        expect(payload.reasoning).toEqual({ enabled: false })
+    })
+
+    test('Low/Medium/High reasoning effort maps lowercase and respects exclude & max_tokens toggles', async () => {
+        const payload = (await request(openRouterTemplate(), {
+            ...samplers,
+            [SamplerID.REASONING_EFFORT]: 'High' as any,
+            [SamplerID.REASONING_EXCLUDE]: true,
+            [SamplerID.REASONING_MAX_TOKENS]: 4096,
+            enabledSamplers: {
+                [SamplerID.REASONING_EFFORT]: true,
+                [SamplerID.REASONING_EXCLUDE]: true,
+                [SamplerID.REASONING_MAX_TOKENS]: true,
+            },
+        })) as Record<string, unknown>
+
+        expect(payload.reasoning).toEqual({
+            effort: 'high',
+            exclude: true,
+            max_tokens: 4096,
+        })
+    })
+
+    test('omits reasoning completely when all reasoning toggles are OFF or resulting object is empty', async () => {
+        const allOff = (await request(openRouterTemplate(), {
+            ...samplers,
+            [SamplerID.REASONING_EFFORT]: 'high',
+            [SamplerID.REASONING_EXCLUDE]: true,
+            [SamplerID.REASONING_MAX_TOKENS]: 1024,
+            enabledSamplers: {
+                [SamplerID.REASONING_EFFORT]: false,
+                [SamplerID.REASONING_EXCLUDE]: false,
+                [SamplerID.REASONING_MAX_TOKENS]: false,
+            },
+        })) as Record<string, unknown>
+        expect(Object.prototype.hasOwnProperty.call(allOff, 'reasoning')).toBe(false)
+
+        const emptyTokens = (await request(openRouterTemplate(), {
+            ...samplers,
+            [SamplerID.REASONING_EFFORT]: 'low',
+            [SamplerID.REASONING_EXCLUDE]: true,
+            [SamplerID.REASONING_MAX_TOKENS]: 0,
+            enabledSamplers: {
+                [SamplerID.REASONING_EFFORT]: false,
+                [SamplerID.REASONING_EXCLUDE]: false,
+                [SamplerID.REASONING_MAX_TOKENS]: true,
+            },
+        })) as Record<string, unknown>
+        expect(Object.prototype.hasOwnProperty.call(emptyTokens, 'reasoning')).toBe(false)
+
+        const nonOpenRouter = (await request(config(), {
+            ...samplers,
+            [SamplerID.REASONING_EFFORT]: 'high',
+            [SamplerID.REASONING_EXCLUDE]: true,
+            [SamplerID.REASONING_MAX_TOKENS]: 1024,
+        })) as Record<string, unknown>
+        expect(Object.prototype.hasOwnProperty.call(nonOpenRouter, 'reasoning')).toBe(false)
+    })
+})
+
+describe('repetition_penalty serialization and custom extra JSON precedence', () => {
+    test('repetition_penalty is serialized at root when ON and != 1.0, and omitted when OFF or === 1.0', async () => {
+        const onNonDefault = (await request(config(), {
+            ...samplers,
+            [SamplerID.REPETITION_PENALTY]: 1.15,
+            enabledSamplers: { [SamplerID.REPETITION_PENALTY]: true },
+        })) as Record<string, unknown>
+        expect(onNonDefault.repetition_penalty).toBe(1.15)
+
+        const equalToOne = (await request(config(), {
+            ...samplers,
+            [SamplerID.REPETITION_PENALTY]: 1.0,
+            enabledSamplers: { [SamplerID.REPETITION_PENALTY]: true },
+        })) as Record<string, unknown>
+        expect(Object.prototype.hasOwnProperty.call(equalToOne, 'repetition_penalty')).toBe(false)
+
+        const toggledOff = (await request(config(), {
+            ...samplers,
+            [SamplerID.REPETITION_PENALTY]: 1.25,
+            enabledSamplers: { [SamplerID.REPETITION_PENALTY]: false },
+        })) as Record<string, unknown>
+        expect(Object.prototype.hasOwnProperty.call(toggledOff, 'repetition_penalty')).toBe(false)
+    })
+
+    test('valid JSON customFields merge last after steps 1-3 so user overrides take precedence, and invalid JSON is ignored', async () => {
+        const openRouter = JSON.parse(
+            JSON.stringify(defaultTemplates.find((item) => item.name === 'Open Router'))
+        ) as APIConfiguration
+
+        const overridden = (await buildRequest({
+            apiConfig: openRouter,
+            apiValues: {
+                ...values,
+                customFields: JSON.stringify({
+                    temperature: 0.25,
+                    repetition_penalty: 1.05,
+                    stop: ['OVERRIDE_STOP'],
+                    reasoning: { effort: 'medium' },
+                    provider: { order: ['Anthropic'] },
+                }),
+            },
+            samplers: {
+                ...samplers,
+                [SamplerID.REPETITION_PENALTY]: 1.0,
+                [SamplerID.REASONING_EFFORT]: 'disabled',
+            },
+            instruct: {} as InstructType,
+            prompt: [{ role: 'user', content: 'hi' }],
+            stopSequence: ['\nUser:'],
+        })) as Record<string, unknown>
+
+        expect(overridden).toMatchObject({
+            temperature: 0.25,
+            repetition_penalty: 1.05,
+            stop: ['OVERRIDE_STOP'],
+            reasoning: { effort: 'medium' },
+            provider: { order: ['Anthropic'] },
+        })
+
+        const invalidCustom = (await buildRequest({
+            apiConfig: openRouter,
+            apiValues: { ...values, customFields: '{ invalid json' },
+            samplers,
+            instruct: {} as InstructType,
+            prompt: [{ role: 'user', content: 'hi' }],
+            stopSequence: [],
+        })) as Record<string, unknown>
+        expect(invalidCustom.temperature).toBe(0.75)
+    })
+})
+
+describe('Read-only outbound messages sanitizer', () => {
+    test('strips closed and unclosed <think> from assistant turns without altering user think tags or mutating inputs', async () => {
+        const original = Object.freeze([
+            Object.freeze({ role: 'system', content: 'System <think>keep</think>' }),
+            Object.freeze({ role: 'user', content: 'User literal <think>keep</think>' }),
+            Object.freeze({
+                role: 'assistant',
+                content: '<think>secret reasoning</think>\n  * waves * Hello there!  ',
+            }),
+            Object.freeze({ role: 'user', content: 'Follow up 1' }),
+            Object.freeze({ role: 'user', content: 'Follow up 2' }),
+            Object.freeze({
+                role: 'assistant',
+                content: 'Partial answer <think>truncated reasoning',
+            }),
+        ])
+
+        const payload = (await buildRequest({
+            apiConfig: config(),
+            apiValues: values,
+            samplers,
+            instruct: {} as InstructType,
+            prompt: original as any,
+            stopSequence: [],
+        })) as { messages: Array<{ role: string; content: unknown }> }
+
+        expect(payload.messages).toEqual([
+            { role: 'system', content: 'System <think>keep</think>' },
+            { role: 'user', content: 'User literal <think>keep</think>' },
+            { role: 'assistant', content: '*waves* Hello there!' },
+            { role: 'user', content: 'Follow up 1\n\nFollow up 2' },
+            { role: 'assistant', content: 'Partial answer' },
+        ])
+        expect(original[2].content).toBe('<think>secret reasoning</think>\n  * waves * Hello there!  ')
+    })
+
+    test('preserves multimodal arrays while sanitizing text parts and merging consecutive identical roles', () => {
+        const frozenImagePart = Object.freeze({
+            type: 'image_url',
+            image_url: { url: 'data:image/png;base64,AAA' },
+        })
+        const messages = Object.freeze([
+            Object.freeze({
+                role: 'user',
+                content: Object.freeze([{ type: 'text', text: 'First look' }, frozenImagePart]),
+            }),
+            Object.freeze({
+                role: 'user',
+                content: 'Second look',
+            }),
+            Object.freeze({
+                role: 'assistant',
+                content: Object.freeze([
+                    Object.freeze({
+                        type: 'text',
+                        text: '<think>hidden</think> * nods * Noted.',
+                    }),
+                ]),
+            }),
+            Object.freeze({
+                role: 'assistant',
+                content: '<think>only thought</think>',
+            }),
+            Object.freeze({
+                role: 'assistant',
+                content: 'Continued reply.',
+            }),
+        ])
+
+        const sanitized = sanitizeOutboundMessages(messages as any)
+        expect(sanitized).toEqual([
+            {
+                role: 'user',
+                content: [
+                    { type: 'text', text: 'First look' },
+                    { type: 'image_url', image_url: { url: 'data:image/png;base64,AAA' } },
+                    { type: 'text', text: 'Second look' },
+                ],
+            },
+            {
+                role: 'assistant',
+                content: [{ type: 'text', text: '*nods* Noted.\n\nContinued reply.' }],
+            },
+        ])
+    })
+
+    test('normalizes sloppy single-asterisk italics safely without altering bold, multi-line spans, or bullet lists', () => {
+        expect(normalizeItalicSpacing('* action *')).toBe('*action*')
+        expect(normalizeItalicSpacing('* smiles* and *waves *')).toBe('*smiles* and *waves*')
+        expect(normalizeItalicSpacing('*one* and *two*')).toBe('*one* and *two*')
+        expect(normalizeItalicSpacing('*one* and * two *')).toBe('*one* and *two*')
+        expect(normalizeItalicSpacing('**bold** and ** spaced bold **')).toBe(
+            '**bold** and ** spaced bold **'
+        )
+        expect(normalizeItalicSpacing('***triple***')).toBe('***triple***')
+        expect(normalizeItalicSpacing('* item 1\n* item 2\n* **bold** item')).toBe(
+            '* item 1\n* item 2\n* **bold** item'
+        )
+        expect(normalizeItalicSpacing('* item with *italic* and * sloppy *')).toBe(
+            '* item with *italic* and *sloppy*'
+        )
+        expect(normalizeItalicSpacing('* unclosed\nsecond line *')).toBe('* unclosed\nsecond line *')
+        expect(normalizeItalicSpacing('*   *')).toBe('*   *')
+    })
+})
+
+describe('Isolated title generation payload', () => {
+    test('omits user samplers, stop, customFields, and reasoning unless endpoint targets openrouter.ai', async () => {
+        const openAI = config()
+        const titlePayloadOpenAI = (await buildRequest({
+            apiConfig: openAI,
+            apiValues: {
+                ...values,
+                endpoint: 'https://api.openai.com/v1/chat/completions',
+                customFields: '{"temperature": 0.99, "extra": true}',
+            },
+            samplers: {
+                ...samplers,
+                [SamplerID.TEMPERATURE]: 1.4,
+                [SamplerID.TOP_K]: 60,
+                [SamplerID.REPETITION_PENALTY]: 1.3,
+                [SamplerID.FREQUENCY_PENALTY]: 0.5,
+                [SamplerID.PRESENCE_PENALTY]: 0.4,
+            },
+            instruct: {} as InstructType,
+            prompt: [
+                { role: 'system', content: '' },
+                { role: 'user', content: 'Hello!' },
+                { role: 'assistant', content: 'Welcome!' },
+                { role: 'user', content: 'Generate a short 2-4 word title for this chat.' },
+            ],
+            stopSequence: ['\nUser:', 'STOP'],
+            isTitleGeneration: true,
+        })) as Record<string, unknown>
+
+        expect(titlePayloadOpenAI).toEqual({
+            model: 'test-model',
+            messages: [
+                { role: 'user', content: 'Hello!' },
+                { role: 'assistant', content: 'Welcome!' },
+                { role: 'user', content: 'Generate a short 2-4 word title for this chat.' },
+            ],
+            temperature: 0.3,
+            max_tokens: 32,
+            stream: false,
+        })
+        expect(Object.prototype.hasOwnProperty.call(titlePayloadOpenAI, 'reasoning')).toBe(false)
+        expect(Object.prototype.hasOwnProperty.call(titlePayloadOpenAI, 'stop')).toBe(false)
+        expect(Object.prototype.hasOwnProperty.call(titlePayloadOpenAI, 'extra')).toBe(false)
+
+        const openRouter = JSON.parse(
+            JSON.stringify(defaultTemplates.find((item) => item.name === 'Open Router'))
+        ) as APIConfiguration
+        const titlePayloadOpenRouter = (await buildRequest({
+            apiConfig: openRouter,
+            apiValues: {
+                ...openRouter.defaultValues,
+                configName: 'Open Router',
+                model: { id: 'deepseek/deepseek-r1' },
+                customFields: '{"temperature": 0.99}',
+            },
+            samplers: {
+                ...samplers,
+                [SamplerID.REASONING_EFFORT]: 'high',
+            },
+            instruct: {} as InstructType,
+            prompt: [{ role: 'user', content: 'Title please' }],
+            stopSequence: ['STOP'],
+            isTitleGeneration: true,
+        })) as Record<string, unknown>
+
+        expect(titlePayloadOpenRouter).toEqual({
+            model: 'deepseek/deepseek-r1',
+            messages: [{ role: 'user', content: 'Title please' }],
+            temperature: 0.3,
+            max_tokens: 32,
+            stream: false,
+            reasoning: { enabled: false },
+        })
+
+        // Query param spoofing openrouter.ai must NOT receive reasoning field.
+        const spoofedPayload = (await buildRequest({
+            apiConfig: openRouter,
+            apiValues: {
+                ...openRouter.defaultValues,
+                endpoint: 'https://proxy.example.com/v1/chat/completions?target=openrouter.ai',
+                configName: 'Open Router',
+                model: { id: 'test-model' },
+            },
+            samplers,
+            instruct: {} as InstructType,
+            prompt: [{ role: 'user', content: 'Title please' }],
+            stopSequence: [],
+            isTitleGeneration: true,
+        })) as Record<string, unknown>
+        expect(Object.prototype.hasOwnProperty.call(spoofedPayload, 'reasoning')).toBe(false)
     })
 })

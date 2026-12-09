@@ -34,6 +34,7 @@ export interface APIBuilderParams
     signal: AbortSignal
     stopSequence: string[]
     stopGenerating?: (reason: CompletionReason) => void | Promise<void>
+    isTitleGeneration?: boolean
 }
 
 const reportRequestError = (
@@ -51,9 +52,10 @@ export const buildAndSendRequest = (params: APIBuilderParams): RequestHandle => 
     let aborted = false
     let finalized = false
     const isAborted = () => aborted || params.signal.aborted
+    const effectiveStops = params.isTitleGeneration ? [] : stopSequence
     const filters = {
-        text: createStopFilter(stopSequence),
-        reasoning: createStopFilter(stopSequence),
+        text: createStopFilter(effectiveStops),
+        reasoning: createStopFilter(effectiveStops),
     }
     const emit = (type: 'text' | 'reasoning', content: string) => {
         if (content) onData({ type: type, content: content })
@@ -107,7 +109,18 @@ export const buildAndSendRequest = (params: APIBuilderParams): RequestHandle => 
                 pattern: string | string[],
                 type: 'text' | 'reasoning'
             ) => {
-                const content = getNestedValue(event, pattern)
+                let content = getNestedValue(event, pattern)
+                if (
+                    (content === undefined || content === null) &&
+                    type === 'text' &&
+                    apiConfig.request.completionType.type === 'chatCompletions'
+                ) {
+                    if (pattern === 'choices.0.delta.content') {
+                        content = getNestedValue(event, 'choices.0.message.content')
+                    } else if (pattern === 'delta.text') {
+                        content = getNestedValue(event, 'content.0.text')
+                    }
+                }
                 if (typeof content === 'string') emit(type, filters[type].push(content))
             }
             request = responses[apiConfig.request.requestType]({

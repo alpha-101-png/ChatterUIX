@@ -94,11 +94,25 @@ export const captureGenerationInputs = (
                 : value,
         ])
     ) as InstructType
-    const stopSequence = [
-        ...(instruct.names ? [`${user.name} :`, `${character.name} :`] : []),
-        ...instruct.stop_sequence.split(',').filter(Boolean),
-        ...(instruct.use_common_stop ? commonStopStrings : []),
-    ]
+    const isRemoteChatCompletions =
+        mode === 'remote' && template?.request.completionType.type === 'chatCompletions'
+    const nameStops = instruct.names
+        ? [user.name, character.name]
+              .map((name) => name?.trim())
+              .filter((name): name is string => Boolean(name))
+              .map((name) => `\n${name}:`)
+        : []
+    const stopSequence = Array.from(
+        new Set(
+            isRemoteChatCompletions
+                ? nameStops
+                : [
+                      ...nameStops,
+                      ...instruct.stop_sequence.split(',').filter(Boolean),
+                      ...(instruct.use_common_stop ? commonStopStrings : []),
+                  ]
+        )
+    )
     const { sendFilteredText, filter } = useTextFilterStore.getState()
     const model = Tokenizer.useTokenizerState.getState().model
     const remoteTokenizer = async (text: string, images: string[] = []) =>
@@ -280,6 +294,11 @@ export const prepareGenerationContext = async (
             ? {
                   loadOlder: async (remainingTokens: number) =>
                       copyInputs(reader.read(remainingTokens)),
+                  loadSummaries: async () =>
+                      reader.readSummaries().map((item) => ({
+                          position: item.position,
+                          message: copyInputs(item.message),
+                      })),
               }
             : undefined,
         tokenizer: tokenizer,

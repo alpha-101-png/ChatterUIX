@@ -419,3 +419,172 @@ test('a latest empty assistant placeholder is skipped when the first messages ar
     const result = await collectContext({ ...params, messageLoader: { loadOlder } })
     expect(result.messages.map((entry) => entry.content)).toEqual(['question'])
 })
+
+describe('XML system prompt formatting and trimming priority', () => {
+    const CANONICAL_FORMAT =
+        '{{system_prefix}}{{system_prompt}}\n{{character_desc}}\n{{personality}}\n{{scenario}}\n{{user_desc}}{{system_suffix}}'
+
+    test('wraps non-empty card sections in clean XML tags and omits empty sections', async () => {
+        const params = parameters()
+        params.maxLength = 1000
+        params.instruct.system_prompt_format = CANONICAL_FORMAT
+        params.instruct.system_prompt = 'Write {{char}} reply.'
+        params.instruct.personality = true
+        params.instruct.scenario = true
+        params.character = {
+            name: 'Character',
+            description: 'Tall wizard.',
+            personality: '',
+            scenario: 'In an ancient library.',
+        } as CharacterCard
+        params.user = {
+            name: 'User',
+            description: 'Curious scholar.',
+        } as CharacterCard
+        params.messages = [message('Hello', 1)]
+
+        const payload = await buildChatCompletionContext(params)
+        expect(payload?.[0]).toEqual({
+            role: 'system',
+            content: [
+                'Write Character reply.',
+                '<character_description>\nTall wizard.\n</character_description>',
+                '<scenario>\nIn an ancient library.\n</scenario>',
+                '<user_persona>\nCurious scholar.\n</user_persona>',
+            ].join('\n\n'),
+        })
+    })
+
+    test('preserves existing custom system_prompt_format presets without injecting extra XML tags', async () => {
+        const params = parameters()
+        params.maxLength = 1000
+        params.instruct.system_prompt_format =
+            '{{system_prompt}}\n### Bio\n{{character_desc}}\n### User\n{{user_desc}}'
+        params.instruct.system_prompt = 'Custom header.'
+        params.character = { name: 'Character', description: 'Hero' } as CharacterCard
+        params.user = { name: 'User', description: 'Sidekick' } as CharacterCard
+        params.messages = [message('Hi', 1)]
+
+        const payload = await buildChatCompletionContext(params)
+        expect(payload?.[0].content).toBe('Custom header.\n### Bio\nHero\n### User\nSidekick')
+    })
+
+    test('protects summaries and author notes first, fills newest-to-oldest without slicing, and drops examples before initial greeting', async () => {
+        const params = parameters()
+        params.instruct.system_prompt_format = CANONICAL_FORMAT
+        params.instruct.system_prompt = 'Sys' // 3 chars
+        params.instruct.personality = false
+        params.instruct.scenario = false
+        params.character = { name: 'Character', description: '' } as CharacterCard
+        params.user = { name: 'User', description: '' } as CharacterCard
+
+        const summaryEntry = {
+            ...message('[Summary of earlier conversation]\nKey plot', -10001),
+            id: -10001,
+            chat_id: -1,
+        }
+        const greeting = { ...message('Initial greeting message', 1), is_user: false } // 24 chars
+        const turn1 = message('Recent turn one', 2) // 15 chars
+        const turn2 = { ...message('Recent turn two', 3), is_user: false } // 15 chars
+
+        const authorNote: DataSource = {
+            name: 'author_notes',
+            priority: 1,
+            tokenBudget: 10,
+            retrieve: async () => [
+                {
+                    content: 'AuthorNote',
+                    source: 'author_notes',
+                    tokenLength: 10,
+                    position: { type: 'index', location: 1 },
+                },
+            ],
+        }
+        const examplesSource: DataSource = {
+            name: 'character_examples',
+            priority: 1000,
+            tokenBudget: 0,
+            retrieve: async (_p, _m, maxLen, curLen, _b, lastMessageReached) => {
+                if (!lastMessageReached) return []
+                const content = '<example_dialogues>\nEx: hi\n</example_dialogues>'
+                if (curLen + content.length > maxLen) return []
+                return [
+                    {
+                        content,
+                        source: 'character_examples',
+                        tokenLength: content.length,
+                        position: { type: 'relative', location: 'afterSystem' },
+                    },
+                ]
+            },
+        }
+        const lorebookSource: DataSource = {
+            name: 'lorebook',
+            priority: 2,
+            tokenBudget: 0,
+            retrieve: async (_p, _m, maxLen, curLen) => {
+                const content = 'Lore'
+                if (curLen + content.length + 1 > maxLen) return []
+                return [
+                    {
+                        content,
+                        source: 'lorebook:1:1',
+                        tokenLength: content.length,
+                        position: { type: 'relative', location: 'afterSystem' },
+                    },
+                ]
+            },
+        }
+
+        // Case 1: Enough for Sys(3) + Summary(42) + Note(10) + turn2(15) + turn1(15) + greeting(24) + Lore(5) = 114,
+        // NOT enough for character_examples (+50). Expect examples dropped, greeting & summary & lore & note kept.
+        params.messages = [summaryEntry, greeting, turn1, turn2]
+        params.dataSources = [examplesSource, authorNote, lorebookSource]
+        params.maxLength = 115
+        const dropExamplesFirst = await collectContext(params)
+        expect(dropExamplesFirst.systemPrompt).toBe('Sys\nLore')
+        expect(dropExamplesFirst.messages.map((m) => m.content)).toEqual([
+            '[Summary of earlier conversation]\nKey plot',
+            'Initial greeting message',
+            'Recent turn one',
+            'AuthorNote',
+            'Recent turn two',
+        ])
+
+        // Case 2: Tighter budget (Sys(3) + Summary(42) + Note(10) + turn2(15) + turn1(15) = 85):
+        // Summary & Author's Note stay protected; greeting (24) is dropped cleanly without slicing!
+        params.maxLength = 88
+        const dropGreeting = await collectContext(params)
+        expect(dropGreeting.messages.map((m) => m.content)).toEqual([
+            '[Summary of earlier conversation]\nKey plot',
+            'Recent turn one',
+            'AuthorNote',
+            'Recent turn two',
+        ])
+    })
+
+    test('paged messageLoader with loadSummaries protects active summaries before filling older history', async () => {
+        const params = parameters()
+        params.messages = []
+        params.maxLength = 60
+        const summaryEntry = {
+            ...message('[Summary of earlier conversation]\nFact', -10001),
+            id: -10001,
+            chat_id: -1,
+        }
+        const loadSummaries = jest.fn(async () => [{ message: summaryEntry, position: 1 }]) // 38 chars
+        const loadOlder = jest.fn(async (remaining: number) => {
+            expect(remaining).toBe(22)
+            return [message('old msg 123456', 2), message('newest 890', 3)] // 14 chars, 10 chars
+        })
+
+        const result = await collectContext({
+            ...params,
+            messageLoader: { loadOlder, loadSummaries },
+        })
+        expect(result.messages.map((m) => m.content)).toEqual([
+            '[Summary of earlier conversation]\nFact',
+            'newest 890',
+        ])
+    })
+})

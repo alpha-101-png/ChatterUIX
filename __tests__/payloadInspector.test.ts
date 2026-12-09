@@ -324,3 +324,64 @@ test('logs exact stripped payload when sampler toggles disable parameters', asyn
         consoleSpy.mockRestore()
     }
 })
+
+test('logs exact JSON customFields override on standard turns and isolated title payload on title-generation turns', async () => {
+    mockMMKVBooleans.set(AppSettings.PrintContext, true)
+    mockStreamOk()
+    const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+        const chatParams = makeParams('Open Router', [
+            makeMessage('<think>prior</think> * waves * Hi', 1, false),
+            makeMessage('Hello', 2, true),
+        ])
+        chatParams.apiValues.customFields = JSON.stringify({
+            temperature: 0.42,
+            reasoning: { effort: 'low' },
+            custom_flag: true,
+        })
+        await buildAndSendRequest(chatParams).done
+
+        const standardBody = JSON.parse(
+            (jest.mocked(streamFetch).mock.calls[0][1] as { body: string }).body
+        )
+        expect(standardBody).toMatchObject({
+            temperature: 0.42,
+            reasoning: { effort: 'low' },
+            custom_flag: true,
+        })
+        expect(standardBody.messages).toEqual([
+            { role: 'system', content: 'System instruction' },
+            { role: 'assistant', content: '*waves* Hi' },
+            { role: 'user', content: 'Hello' },
+        ])
+
+        Logger.useLoggerStore.getState().flushLogs()
+        mockStreamOk()
+        const titleParams = makeParams('Open Router', [makeMessage('Hello', 2, true)])
+        titleParams.instruct.system_prompt = ''
+        titleParams.apiValues.customFields = JSON.stringify({
+            temperature: 0.99,
+            custom_flag: true,
+        })
+        await buildAndSendRequest({ ...titleParams, isTitleGeneration: true }).done
+
+        const titleBody = JSON.parse(
+            (jest.mocked(streamFetch).mock.calls[1][1] as { body: string }).body
+        )
+        expect(titleBody).toEqual({
+            model: 'test-model',
+            messages: [{ role: 'user', content: 'Hello' }],
+            temperature: 0.3,
+            max_tokens: 32,
+            stream: false,
+            reasoning: { enabled: false },
+        })
+        const titleLog = Logger.useLoggerStore
+            .getState()
+            .logs.find((entry) => entry.message.includes('Raw Request Payload'))
+        expect(titleLog).toBeDefined()
+        expect(titleLog!.message).toContain(JSON.stringify(titleBody, null, 2))
+    } finally {
+        consoleSpy.mockRestore()
+    }
+})

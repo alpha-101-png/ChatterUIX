@@ -302,3 +302,39 @@ test('Horde completion logs raw payload right before fetch when Context Debuggin
         nativeFetch.mockRestore()
     }
 })
+
+test('non-streaming chat completion responses fall back to choices.0.message.content', async () => {
+    const params = parameters()
+    const body = JSON.stringify(
+        {
+            choices: [
+                {
+                    index: 0,
+                    message: { role: 'assistant', content: 'Silent Title' },
+                    finish_reason: 'stop',
+                },
+            ],
+        },
+        null,
+        2
+    )
+    const bytes = new TextEncoder().encode(body)
+    let sent = false
+    jest.mocked(streamFetch).mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () => '',
+        body: {
+            getReader: () => ({
+                read: async () =>
+                    sent ? { done: true } : ((sent = true), { value: bytes, done: false }),
+                cancel: async () => {},
+            }),
+        },
+    } as unknown as Awaited<ReturnType<typeof streamFetch>>)
+
+    const request = buildAndSendRequest({ ...params, isTitleGeneration: true })
+    await request.done
+    expect(params.onData).toHaveBeenCalledWith({ type: 'text', content: 'Silent Title' })
+    expect(params.stopGenerating).toHaveBeenCalledWith('completed')
+})

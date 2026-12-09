@@ -2,7 +2,7 @@ import { t } from 'i18next'
 
 import { ChatSwipe } from '@db/schema'
 import { useAppModeStore } from '@lib/state/AppMode'
-import { Chats } from '@lib/state/chat'
+import { Chats, type ChatMessage } from '@lib/state/chat'
 import { summaryList } from '@lib/summaries/db'
 import { useSummarySettingsStore } from '@lib/summaries/settingsStore'
 
@@ -28,6 +28,7 @@ import {
 } from './generation/state'
 import { localInference, verifyModelLoaded } from './LocalInference'
 import { captureHistory } from './generation/history'
+import { splitReasoning } from './reasoning/parser'
 import { prepareAutomaticSummary } from './summaries/actions'
 
 const beginGeneration = (swipeId: number, text = '', reasoning = '') => {
@@ -288,12 +289,78 @@ async function chatInferenceStream(generationId: number, inputs: GenerationInput
     await request.done
 }
 
+const TITLE_INSTRUCTION =
+    'Generate a short 2-4 word title for this chat. Only Respond with the title and nothing else.'
+
 const titleGeneratorStream = async (inputs: GenerationInputs, signal: AbortSignal) => {
     const { chatId } = inputs
     if (Chats.db.query.chatName(chatId) !== 'New Chat') return
     let titleOutput = ''
     const completion: { reason: CompletionReason } = { reason: 'failed' }
-    const { ready } = obtainFields(inputs, {
+    const recentMessages = inputs.messages
+        .filter(
+            (message) =>
+                message.id > -10_000 &&
+                message.swipes.some((swipe) => swipe.active && swipe.swipe.trim().length > 0)
+        )
+        .slice(-6)
+        .map((message) => ({
+            ...message,
+            attachments: [],
+        }))
+
+    const entry: ChatMessage = {
+        id: -1,
+        chat_id: -1,
+        name: '',
+        is_user: true,
+        order: 0,
+        swipe_id: 0,
+        swipes: [
+            {
+                id: -1,
+                entry_id: -1,
+                swipe: TITLE_INSTRUCTION,
+                send_date: new Date(),
+                gen_started: new Date(),
+                gen_finished: new Date(),
+                timings: null,
+                active: true,
+                token_length: null,
+                reset_length: null,
+            },
+        ],
+        attachments: [],
+    }
+
+    const isolatedInputs: GenerationInputs = {
+        ...inputs,
+        history: undefined,
+        summaries: [],
+        dataSources: Promise.resolve([]),
+        stopSequence: [],
+        messages: [...recentMessages, entry],
+        instruct: {
+            ...inputs.instruct,
+            system_prompt_format: '{{system_prompt}}',
+            system_prompt: '',
+            system_prefix: '',
+            system_suffix: '',
+            names: false,
+            timestamp: false,
+            examples: false,
+            personality: false,
+            scenario: false,
+            hide_think_tags: true,
+            use_common_stop: false,
+            stop_sequence: '',
+            send_images: false,
+            send_audio: false,
+            send_documents: false,
+        },
+    }
+
+    const { ready } = obtainFields(isolatedInputs, {
         signal: signal,
         recordStats: false,
         stopGenerating: (reason) => {
@@ -303,8 +370,8 @@ const titleGeneratorStream = async (inputs: GenerationInputs, signal: AbortSigna
             if (output.type === 'text') titleOutput += output.content
         },
         onEnd: () => {
-            const title = titleOutput
-                .trim()
+            const title = splitReasoning(titleOutput)
+                .text.trim()
                 .replace(/["'.*]/g, '')
                 .replace(/\b\w/g, (char) => char.toUpperCase())
                 .trim()
@@ -318,32 +385,12 @@ const titleGeneratorStream = async (inputs: GenerationInputs, signal: AbortSigna
     if (!fields) {
         throw new Error('Title preparation failed')
     }
-    const entry = {
-        id: -1,
-        chat_id: -1,
-        name: '',
-        is_user: true,
-        order: 0,
-        swipe_id: 0,
-        swipes: [
-            {
-                id: -1,
-                entry_id: -1,
-                swipe: 'Generate a short 2-4 word title for this chat. Only Respond with the title and nothing else.',
-                send_date: new Date(),
-                gen_started: new Date(),
-                gen_finished: new Date(),
-                timings: null,
-                active: true,
-                token_length: null,
-                reset_length: null,
-            },
-        ],
-        attachments: [],
-    }
-    fields.messages.push(entry)
 
-    const request = buildAndSendRequest(fields)
+    const request = buildAndSendRequest({
+        ...fields,
+        maxLength: Math.max(0, generationContextLimit(isolatedInputs) - 32),
+        isTitleGeneration: true,
+    })
     await request.done
     if (completion.reason !== 'completed') throw new Error(`Title generation ${completion.reason}`)
 }

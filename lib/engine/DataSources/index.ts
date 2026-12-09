@@ -25,18 +25,24 @@ export const createExampleDataSource = (): DataSource => ({
         if (!instruct.examples) return []
 
         const examples = character?.mes_example
-        if (!examples) return []
+        const examplesText = examples ? replaceMacros(examples, params.macros).trim() : ''
+        if (!examplesText) return []
 
-        const { characterCounts } = cache
-        const tokenLength = characterCounts.exampleTokens
+        const formatted = /^<example_dialogues[\s>]/i.test(examplesText)
+            ? examplesText
+            : `<example_dialogues>\n${examplesText}\n</example_dialogues>`
 
-        if (currentLength + tokenLength > maxLength) {
+        const tokenLength = params.tokenizer
+            ? await params.tokenizer(formatted)
+            : cache.characterCounts.exampleTokens
+
+        if (!params.bypassContextLength && currentLength + tokenLength > maxLength) {
             return []
         }
 
         return [
             {
-                content: replaceMacros(examples, params.macros),
+                content: formatted,
                 source: 'character_examples',
                 tokenLength: tokenLength,
                 position: {
