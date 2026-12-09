@@ -6,6 +6,7 @@ on:
     branches:
       - character-folders
 
+      - backend-api-fixes
 jobs:
   build-apk:
     runs-on: ubuntu-latest
