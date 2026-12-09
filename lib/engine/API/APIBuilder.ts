@@ -8,6 +8,7 @@ import { Logger } from '@lib/state/Logger'
 import { mmkv } from '@lib/storage/MMKV'
 import { getNestedValue } from '@lib/utils/Parsing'
 
+import { logRawRequestPayload } from '../payloadInspector'
 import { createStopFilter } from '../stopSequenceFilter'
 import { APIConfiguration } from './APIBuilder.types'
 import { buildContext, ContextBuilderParams } from './ContextBuilder'
@@ -197,7 +198,9 @@ const hordeResponse = (params: SenderParams): RequestHandle => {
         try {
             if (params.signal.aborted) abort()
             if (cancelled) return
-            const response = await fetch(`${endpoint}generate/text/async`, {
+            const asyncEndpoint = `${endpoint}generate/text/async`
+            logRawRequestPayload(asyncEndpoint, params.payload)
+            const response = await fetch(asyncEndpoint, {
                 method: 'POST',
                 body: params.payload,
                 headers: headers,

@@ -2,6 +2,8 @@ import { fetch } from 'expo/fetch'
 
 import { Logger } from '@lib/state/Logger'
 
+import { logRawRequestPayload } from './payloadInspector'
+
 type SSEValues = {
     endpoint: string
     method: 'POST' | 'GET'
@@ -87,6 +89,9 @@ export class SSEFetch {
             if (values.signal.aborted) {
                 this.abort()
                 return
+            }
+            if (values.method === 'POST') {
+                logRawRequestPayload(values.endpoint, values.body)
             }
             const res = await fetch(values.endpoint, {
                 signal: this.abortController.signal,

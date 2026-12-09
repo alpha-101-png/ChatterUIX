@@ -1,19 +1,23 @@
 import { fetch as streamFetch } from 'expo/fetch'
 import { TextEncoder, TextDecoder } from 'util'
 
+import { AppSettings } from '../lib/constants/appSettings'
 import { APIBuilderParams, buildAndSendRequest } from '../lib/engine/API/APIBuilder'
 import { buildContext } from '../lib/engine/API/ContextBuilder'
 import { defaultTemplates } from '../lib/engine/API/DefaultAPI'
 import { buildRequest } from '../lib/engine/API/RequestBuilder'
 import { Logger } from '../lib/state/Logger'
+import { mmkv } from '../lib/storage/MMKV'
 
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }))
 jest.mock('expo-application', () => ({ nativeApplicationVersion: 'test' }))
 jest.mock('i18next', () => ({ t: (key: string) => key }))
 jest.mock('../lib/engine/API/ContextBuilder', () => ({ buildContext: jest.fn() }))
 jest.mock('../lib/engine/API/RequestBuilder', () => ({ buildRequest: jest.fn() }))
-jest.mock('../lib/state/Logger', () => ({ Logger: { errorToast: jest.fn(), error: jest.fn() } }))
-jest.mock('../lib/storage/MMKV', () => ({ mmkv: { getBoolean: () => false } }))
+jest.mock('../lib/state/Logger', () => ({
+    Logger: { errorToast: jest.fn(), error: jest.fn(), info: jest.fn() },
+}))
+jest.mock('../lib/storage/MMKV', () => ({ mmkv: { getBoolean: jest.fn(() => false) } }))
 Object.assign(global, { TextEncoder, TextDecoder })
 
 const parameters = () =>
@@ -52,6 +56,7 @@ const respond = (records: unknown[], status = 200) => {
 
 beforeEach(() => {
     jest.resetAllMocks()
+    jest.mocked(mmkv.getBoolean).mockReturnValue(false)
     jest.mocked(buildContext).mockResolvedValue('prompt')
     jest.mocked(buildRequest).mockResolvedValue({ model: 'test' })
 })
@@ -250,4 +255,50 @@ test('a request can omit hooks it does not need', async () => {
     const params = parameters()
     respond([])
     await buildAndSendRequest({ ...params, onEnd: undefined, stopGenerating: undefined }).done
+})
+
+test('Horde completion logs raw payload right before fetch when Context Debugging is enabled', async () => {
+    jest.useFakeTimers()
+    const params = parameters()
+    params.apiConfig.request.requestType = 'horde'
+    const hordePayload = {
+        prompt: 'hello',
+        params: {
+            n: 1,
+            frmtadsnsp: false,
+            frmtrmblln: false,
+            frmtrmspch: false,
+            frmttriminc: true,
+            temperature: 0.7,
+        },
+        trusted_workers: false,
+        slow_workers: true,
+        workers: [],
+        worker_blacklist: false,
+        models: ['horde-model'],
+        dry_run: false,
+    }
+    jest.mocked(buildRequest).mockResolvedValue(hordePayload)
+    jest.mocked(mmkv.getBoolean).mockImplementation((key) => key === AppSettings.PrintContext)
+    const nativeFetch = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce({ status: 202, json: async () => ({ id: 'job' }) } as Response)
+        .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({ done: true, generations: [{ text: 'answer' }] }),
+        } as Response)
+    try {
+        const request = buildAndSendRequest(params)
+        await jest.advanceTimersByTimeAsync(5000)
+        await request.done
+        expect(Logger.info).toHaveBeenCalledWith(
+            `Raw Request Payload (https://aihorde.net/api/v2/generate/text/async):\n${JSON.stringify(
+                hordePayload,
+                null,
+                2
+            )}`
+        )
+    } finally {
+        nativeFetch.mockRestore()
+    }
 })

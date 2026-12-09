@@ -1,10 +1,14 @@
 import { fetch } from 'expo/fetch'
 import { TextDecoder, TextEncoder } from 'util'
 
+import { AppSettings } from '../lib/constants/appSettings'
 import { SSEFetch } from '../lib/engine/SSEFetch'
+import { Logger } from '../lib/state/Logger'
+import { mmkv } from '../lib/storage/MMKV'
 
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }))
-jest.mock('../lib/state/Logger', () => ({ Logger: { error: jest.fn() } }))
+jest.mock('../lib/state/Logger', () => ({ Logger: { error: jest.fn(), info: jest.fn() } }))
+jest.mock('../lib/storage/MMKV', () => ({ mmkv: { getBoolean: jest.fn(() => false) } }))
 Object.assign(global, { TextEncoder, TextDecoder })
 const encode = (text: string) => new TextEncoder().encode(text)
 const values = {
@@ -31,7 +35,10 @@ const respond = (chunks: Uint8Array[], status = 200) => {
     return reader
 }
 
-beforeEach(() => jest.resetAllMocks())
+beforeEach(() => {
+    jest.resetAllMocks()
+    jest.mocked(mmkv.getBoolean).mockReturnValue(false)
+})
 
 test('decodes UTF-8 and SSE records split at every byte', async () => {
     respond(
@@ -141,4 +148,22 @@ test('in-flight abort cancels the reader and closes without reporting a network 
     expect(reader.cancel).toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
     expect(close).toHaveBeenCalledTimes(1)
+})
+
+test('logs the pretty-printed request body before fetch only when Context Debugging is enabled', async () => {
+    respond([encode('data: [DONE]\n\n')])
+    const payload = { model: 'gpt-4o', messages: [{ role: 'user', content: 'hello' }] }
+    const stream = new SSEFetch()
+
+    await stream.start({ ...values, body: JSON.stringify(payload) })
+    expect(Logger.info).not.toHaveBeenCalled()
+
+    jest.mocked(mmkv.getBoolean).mockImplementation((key) => key === AppSettings.PrintContext)
+    respond([encode('data: [DONE]\n\n')])
+    await stream.start({ ...values, body: JSON.stringify(payload) })
+
+    expect(Logger.info).toHaveBeenCalledTimes(1)
+    expect(Logger.info).toHaveBeenCalledWith(
+        `Raw Request Payload (${values.endpoint}):\n${JSON.stringify(payload, null, 2)}`
+    )
 })
