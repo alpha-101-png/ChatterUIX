@@ -6,6 +6,8 @@ import {
     TRANSPARENT_SURFACE_STYLE,
     getFloatingShadowStyle,
     getGlassSurfaceTokens,
+    isLightTheme,
+    parseColorChannels,
     withAlpha,
 } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
@@ -88,9 +90,11 @@ export const FloatingBottomGradient = ({
     const { color } = Theme.useTheme()
     if (!visible) return null
 
-    const topClear = withAlpha(color.neutral._100, 0)
-    const midTint = withAlpha(color.neutral._100, 0.34)
-    const bottomSolid = withAlpha(color.neutral._100, 0.62)
+    const fallbackBase = isLightTheme(color) ? '#ffffff' : '#121018'
+    const gradientBase = parseColorChannels(color.neutral?._100) ? color.neutral._100 : fallbackBase
+    const topClear = withAlpha(gradientBase, 0)
+    const midTint = withAlpha(gradientBase, 0.34)
+    const bottomSolid = withAlpha(gradientBase, 0.62)
 
     return (
         <View pointerEvents="none" style={[styles.bottomGradientContainer, { height }, style]}>

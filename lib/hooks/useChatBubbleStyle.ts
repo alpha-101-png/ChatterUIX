@@ -1,7 +1,7 @@
 import type { ViewStyle } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 
-import { AppSettings } from '@lib/constants/appSettings'
+import { AppSettings, AppSettingsDefault } from '@lib/constants/appSettings'
 import { Theme } from '@lib/theme/ThemeManager'
 import {
     TRANSPARENT_SURFACE_STYLE,
@@ -42,11 +42,11 @@ export const useChatBubbleStyle = (isUser = false): ViewStyle => {
     }
 }
 
-/** Shared composer bar and input surface styles reflecting TransparentChatUI. */
+/** Shared composer bar and input surface styles reflecting TransparentChatInput. */
 export const useChatComposerStyles = () => {
     const { color } = Theme.useTheme()
-    const [transparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
-    const transparent = !!transparentChatUI
+    const [transparentChatInput] = useMMKVBoolean(AppSettings.TransparentChatInput)
+    const transparent = transparentChatInput ?? AppSettingsDefault[AppSettings.TransparentChatInput]
 
     const containerStyle: ViewStyle = transparent
         ? TRANSPARENT_SURFACE_STYLE

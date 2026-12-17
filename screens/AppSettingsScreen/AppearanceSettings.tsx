@@ -40,6 +40,9 @@ const AppearanceSettings = () => {
     const [wide, setWide] = useMMKVBoolean(AppSettings.WideChatMode)
     const [alternate, setAlternate] = useMMKVBoolean(AppSettings.AlternatingChatMode)
     const [transparentChatUI, setTransparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
+    const [transparentChatInput, setTransparentChatInput] = useMMKVBoolean(
+        AppSettings.TransparentChatInput
+    )
     const [hapticFeedbackEnabled, setHapticFeedbackEnabled] = useMMKVBoolean(
         AppSettings.HapticFeedbackEnabled
     )
@@ -105,8 +108,20 @@ const AppearanceSettings = () => {
                         <ThemedSwitchRow
                             label={t('settings.appearance.transparentChatUI')}
                             description={t('settings.appearance.transparentChatUIDescription')}
-                            value={transparentChatUI}
+                            value={
+                                transparentChatUI ??
+                                AppSettingsDefault[AppSettings.TransparentChatUI]
+                            }
                             onChangeValue={setTransparentChatUI}
+                        />
+                        <ThemedSwitchRow
+                            label={t('settings.appearance.transparentChatInput')}
+                            description={t('settings.appearance.transparentChatInputDescription')}
+                            value={
+                                transparentChatInput ??
+                                AppSettingsDefault[AppSettings.TransparentChatInput]
+                            }
+                            onChangeValue={setTransparentChatInput}
                         />
                         <ThemedSwitchRow
                             label={t('settings.appearance.hapticFeedback', 'Haptic Feedback')}

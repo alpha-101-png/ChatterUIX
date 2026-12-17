@@ -46,7 +46,7 @@ const ChatScreen = () => {
     const userId = Characters.useUserStore(useShallow((state) => state.id))
 
     const { height } = useReanimatedKeyboardAnimation()
-    const [transparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
+    const [transparentChatInput] = useMMKVBoolean(AppSettings.TransparentChatInput)
     const animatedStyle = useAnimatedStyle(() => {
         // Use max(insets.bottom, -height.value) so insets.bottom is applied when closed
         // without double-counting the bottom inset when the keyboard is open.
@@ -164,7 +164,7 @@ const ChatScreen = () => {
                         {typeof chatId === 'number' && (
                             <ChatWindow chatId={chatId} scrollData={scrollData} />
                         )}
-                        <FloatingBottomGradient visible={!transparentChatUI} height={84} />
+                        <FloatingBottomGradient visible={!transparentChatInput} height={84} />
                         <ChatInput />
                         <AvatarViewer />
                         <ChatEditor />

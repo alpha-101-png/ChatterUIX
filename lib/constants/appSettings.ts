@@ -32,6 +32,7 @@ export enum AppSettings {
     AlternatingChatMode = 'settings-alternative-chat-mode',
     KeepAwake = 'settings-keep-awake',
     TransparentChatUI = 'settings-transparent-chat-ui',
+    TransparentChatInput = 'settings-transparent-chat-input',
     HapticFeedbackEnabled = 'settings-haptic-feedback-enabled',
 }
 
@@ -72,5 +73,6 @@ export const AppSettingsDefault: Record<AppSettings, boolean> = {
     [AppSettings.AlternatingChatMode]: false,
     [AppSettings.KeepAwake]: true,
     [AppSettings.TransparentChatUI]: false,
+    [AppSettings.TransparentChatInput]: false,
     [AppSettings.HapticFeedbackEnabled]: true,
 }

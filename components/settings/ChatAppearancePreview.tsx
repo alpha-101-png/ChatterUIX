@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
 
 import TText from '@components/text/TText'
-import { GlassSurface } from '@components/views/GlassSurface'
+import { FloatingBottomGradient, GlassSurface } from '@components/views/GlassSurface'
 import { useChatBubbleStyle, useChatComposerStyles } from '@lib/hooks/useChatBubbleStyle'
 import { useBackgroundStore } from '@lib/state/BackgroundImage'
 import { Characters } from '@lib/state/characters'
@@ -52,7 +52,11 @@ const ChatAppearancePreview = ({
     const chatFontFamily = useChatFontFamily()
     const bubbleStyle = useChatBubbleStyle()
     const userBubbleStyle = useChatBubbleStyle(true)
-    const { transparent, inputBackgroundColor, iconBackdropColor } = useChatComposerStyles()
+    const {
+        transparent: transparentInput,
+        inputBackgroundColor,
+        iconBackdropColor,
+    } = useChatComposerStyles()
     const image = useBackgroundStore((state) => state.image)
     const characterName = Characters.useCharacterState((state) => state.card?.name)
     const characterImage = Characters.useCharacterState((state) => state.card?.background_image)
@@ -97,7 +101,12 @@ const ChatAppearancePreview = ({
                     borderWidth: 1,
                     borderColor: color.neutral._300,
                 }}>
-                <View style={{ padding: 8 }}>
+                <FloatingBottomGradient
+                    visible={!transparentInput}
+                    height={64}
+                    style={{ zIndex: 0 }}
+                />
+                <View style={{ padding: 8, zIndex: 1 }}>
                     <View pointerEvents="none" style={{ rowGap: 12 }}>
                         {entries.map((entry, index) => (
                             <ChatFrame
@@ -117,7 +126,7 @@ const ChatAppearancePreview = ({
                                 columnGap: 10,
                             }}>
                             <GlassSurface
-                                transparent={transparent}
+                                transparent={transparentInput}
                                 borderRadius={24}
                                 alpha={0.82}
                                 containerStyle={{ flex: 1, minWidth: 0 }}
@@ -151,7 +160,7 @@ const ChatAppearancePreview = ({
                                     <TText
                                         style={[
                                             {
-                                                color: transparent
+                                                color: transparentInput
                                                     ? withAlpha(
                                                           color.text._100,
                                                           lightTheme ? 0.58 : 0.68
@@ -170,7 +179,7 @@ const ChatAppearancePreview = ({
                                 </View>
                             </GlassSurface>
                             <GlassSurface
-                                transparent={transparent}
+                                transparent={transparentInput}
                                 borderRadius={24}
                                 alpha={0.82}
                                 containerStyle={{ alignSelf: 'flex-end' }}>
@@ -187,7 +196,7 @@ const ChatAppearancePreview = ({
                                         name="arrow-up"
                                         size={20}
                                         color={
-                                            transparent
+                                            transparentInput
                                                 ? withAlpha(
                                                       color.text._100,
                                                       lightTheme ? 0.65 : 0.72

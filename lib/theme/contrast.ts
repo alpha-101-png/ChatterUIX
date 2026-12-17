@@ -18,12 +18,75 @@ export const TRANSPARENT_SURFACE_STYLE: ViewStyle = {
     boxShadow: [],
 }
 
-// Theme fills are opaque #RGB or #RRGGBB colours.
+const NAMED_RGB_COLORS: Record<string, readonly [number, number, number]> = {
+    black: [0, 0, 0],
+    white: [255, 255, 255],
+}
+
+export const parseColorChannels = (color?: string): [number, number, number] | null => {
+    if (!color) return null
+    const trimmed = color.trim()
+    if (!trimmed || trimmed.toLowerCase() === 'transparent') return null
+
+    const named = NAMED_RGB_COLORS[trimmed.toLowerCase()]
+    if (named) return [named[0], named[1], named[2]]
+
+    if (trimmed.startsWith('#')) {
+        const hex = trimmed.slice(1)
+        if (/^[0-9a-fA-F]{3,4}$/.test(hex)) {
+            return [
+                parseInt(hex[0] + hex[0], 16),
+                parseInt(hex[1] + hex[1], 16),
+                parseInt(hex[2] + hex[2], 16),
+            ]
+        }
+        if (/^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(hex)) {
+            return [
+                parseInt(hex.slice(0, 2), 16),
+                parseInt(hex.slice(2, 4), 16),
+                parseInt(hex.slice(4, 6), 16),
+            ]
+        }
+        return null
+    }
+
+    const rgbMatch = trimmed.match(
+        /^rgba?\(\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)(?:\s*,\s*[+-]?\d*\.?\d+\s*)?\)$/i
+    )
+    if (rgbMatch) {
+        const clampByte = (value: string) => Math.max(0, Math.min(255, Math.round(Number(value))))
+        const r = clampByte(rgbMatch[1])
+        const g = clampByte(rgbMatch[2])
+        const b = clampByte(rgbMatch[3])
+        if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null
+        return [r, g, b]
+    }
+
+    return null
+}
+
+const isColorDistinct = (first: string, second?: string): boolean => {
+    const rgbA = parseColorChannels(first)
+    const rgbB = parseColorChannels(second)
+    if (!rgbA) return false
+    if (!rgbB) return true
+    return (
+        Math.max(
+            Math.abs(rgbA[0] - rgbB[0]),
+            Math.abs(rgbA[1] - rgbB[1]),
+            Math.abs(rgbA[2] - rgbB[2])
+        ) >= 6
+    )
+}
+
+const firstParseableColor = (...candidates: (string | undefined)[]): string | undefined =>
+    candidates.find((candidate) => parseColorChannels(candidate) !== null)
+
 export const getLuminance = (background: string): number => {
-    const hex = background.slice(1)
-    const expanded = hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex
-    const channels = [0, 2, 4].map((offset) => {
-        const channel = parseInt(expanded.slice(offset, offset + 2), 16) / 255
+    const rgb = parseColorChannels(background)
+    if (!rgb) return 0
+    const channels = rgb.map((value) => {
+        const channel = value / 255
         return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
     })
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
@@ -43,31 +106,23 @@ export const getContrastingColor = (background: string): '#000000' | '#ffffff' =
 }
 
 export const getShadowColor = (shadow: { color: string; opacity: number }): string => {
-    const hex = shadow.color.slice(1)
-    const expanded = hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex
+    const rgb = parseColorChannels(shadow.color)
+    const alpha = Math.max(0, Math.min(1, shadow.opacity))
+    if (!rgb) return `rgba(0, 0, 0, ${alpha})`
     return (
         '#' +
-        expanded +
-        Math.round(shadow.opacity * 255)
+        rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('') +
+        Math.round(alpha * 255)
             .toString(16)
             .padStart(2, '0')
     )
 }
 
-export const withAlpha = (hexColor: string, alpha: number): string => {
+export const withAlpha = (colorValue: string, alpha: number): string => {
     const clamped = Math.max(0, Math.min(1, alpha))
-    if (!hexColor || !hexColor.startsWith('#')) return hexColor
-    const raw = hexColor.slice(1)
-    const expanded =
-        raw.length === 3
-            ? [...raw].map((digit) => digit + digit).join('')
-            : raw.slice(0, 6)
-    if (expanded.length !== 6) return hexColor
-    const r = parseInt(expanded.slice(0, 2), 16)
-    const g = parseInt(expanded.slice(2, 4), 16)
-    const b = parseInt(expanded.slice(4, 6), 16)
-    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return hexColor
-    return `rgba(${r}, ${g}, ${b}, ${clamped})`
+    const rgb = parseColorChannels(colorValue)
+    if (!rgb) return colorValue
+    return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${clamped})`
 }
 
 export const isLightTheme = (color: ThemeSurfaceColor): boolean =>
@@ -96,27 +151,54 @@ export const getCardCatchlightStyle = (color: ThemeSurfaceColor): ViewStyle => {
     }
 }
 
+const resolveGlassFill = (
+    color: ThemeSurfaceColor,
+    light: boolean,
+    explicitFill?: string
+): string => {
+    if (explicitFill && parseColorChannels(explicitFill)) return explicitFill
+
+    const bg = firstParseableColor(color.neutral?._100)
+    const primary = firstParseableColor(color.neutral?._200)
+    if (primary && (!bg || isColorDistinct(primary, bg))) return primary
+
+    const stepped = firstParseableColor(color.neutral?._300)
+    if (stepped && (!bg || isColorDistinct(stepped, bg))) return stepped
+
+    if (bg) {
+        const rgb = parseColorChannels(bg)!
+        if (!light) {
+            const lift = (c: number) => Math.min(255, Math.round(c + (255 - c) * 0.14))
+            return `rgb(${lift(rgb[0])}, ${lift(rgb[1])}, ${lift(rgb[2])})`
+        }
+        return primary ?? bg
+    }
+
+    return light ? '#ffffff' : '#26222E'
+}
+
 export const getGlassSurfaceTokens = (
     color: ThemeSurfaceColor,
     options?: { alpha?: number; fillColor?: string }
 ) => {
     const light = isLightTheme(color)
-    const baseSurface = options?.fillColor ?? color.neutral?._200 ?? color.neutral?._100
-    const baseInk = color.text?._100 ?? color.text?._300
+    const baseSurface = resolveGlassFill(color, light, options?.fillColor)
+    const baseInk = firstParseableColor(color.text?._100, color.text?._300)
+    const borderInk = baseInk ?? (light ? '#000000' : '#ffffff')
     const alpha = options?.alpha ?? 0.8
-    const backgroundColor = baseSurface ? withAlpha(baseSurface, alpha) : 'transparent'
-    const borderColor = baseInk
-        ? withAlpha(baseInk, light ? 0.1 : 0.14)
-        : (color.neutral?._300 ?? 'transparent')
-    const borderTopColor = baseInk
-        ? withAlpha(baseInk, light ? 0.16 : 0.22)
-        : (color.neutral?._300 ?? 'transparent')
+    const backgroundColor = withAlpha(baseSurface, alpha)
+    const borderColor = withAlpha(borderInk, light ? (baseInk ? 0.1 : 0.12) : baseInk ? 0.14 : 0.16)
+    const borderTopColor = withAlpha(
+        borderInk,
+        light ? (baseInk ? 0.16 : 0.18) : baseInk ? 0.22 : 0.24
+    )
     const sheenColor = light
-        ? (color.neutral?._200 ?? color.neutral?._100)
-        : (color.text?._100 ?? color.text?._300)
-    const sheenColors: [string, string] = sheenColor
-        ? [withAlpha(sheenColor, light ? 0.35 : 0.1), withAlpha(sheenColor, 0)]
-        : ['transparent', 'transparent']
+        ? (firstParseableColor(color.neutral?._200, color.neutral?._100) ?? '#ffffff')
+        : (baseInk ?? '#ffffff')
+    const sheenColors: [string, string] = [
+        withAlpha(sheenColor, light ? 0.35 : 0.1),
+        withAlpha(sheenColor, 0),
+    ]
 
     return {
         isLight: light,
@@ -142,9 +224,7 @@ export const getGlassSurfaceStyle = (
     }
 }
 
-export const getFloatingShadowStyle = (color: {
-    shadow?: { color: string; opacity: number }
-}) => {
+export const getFloatingShadowStyle = (color: { shadow?: { color: string; opacity: number } }) => {
     const shadow = color.shadow ?? { color: '#000000', opacity: 0.35 }
     const boxShadowColor = getShadowColor({
         color: shadow.color,
