@@ -63,6 +63,7 @@
     "character.list.emptyStates.noCharactersFound": "未找到角色。试着导入一些！",
     "character.list.emptyStates.noCharactersMatch": "没有找到匹配搜索结果的角色",
     "character.list.emptyStates.noMessages": "没有消息",
+    "character.list.headerTitle": "聊天",
     "character.list.errors.chatCreationFailed": "聊天创建备份失败！请汇报。",
     "character.list.errors.load": "无法加载角色：{{error}}",
     "character.list.errors.nameCannotBeEmpty": "名称不能为空",

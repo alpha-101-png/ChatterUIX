@@ -3,18 +3,14 @@ import { useMMKVBoolean } from 'react-native-mmkv'
 
 import { AppSettings } from '@lib/constants/appSettings'
 import { Theme } from '@lib/theme/ThemeManager'
-import { getShadowColor } from '@lib/theme/contrast'
+import {
+    TRANSPARENT_SURFACE_STYLE,
+    getFloatingShadowStyle,
+    getGlassSurfaceStyle,
+    getShadowColor,
+} from '@lib/theme/contrast'
 
-/** Shared transparent surface overrides that strip card fill, border, and shadows. */
-export const TRANSPARENT_SURFACE_STYLE: ViewStyle = {
-    backgroundColor: 'transparent',
-    borderColor: 'transparent',
-    borderWidth: 0,
-    elevation: 0,
-    shadowOpacity: 0,
-    shadowColor: 'transparent',
-    boxShadow: [],
-}
+export { TRANSPARENT_SURFACE_STYLE }
 
 export const useChatBubbleStyle = (isUser = false): ViewStyle => {
     const { color, borderRadius } = Theme.useTheme()
@@ -55,24 +51,14 @@ export const useChatComposerStyles = () => {
     const containerStyle: ViewStyle = transparent
         ? TRANSPARENT_SURFACE_STYLE
         : {
-              backgroundColor: color.neutral._100 + 'cc',
-              borderWidth: 1,
-              borderColor: color.neutral._200,
-              boxShadow: [
-                  {
-                      offsetX: 1,
-                      offsetY: 1,
-                      color: getShadowColor(color.shadow),
-                      spreadDistance: 1,
-                      blurRadius: 4,
-                  },
-              ],
+              ...getGlassSurfaceStyle(color),
+              ...getFloatingShadowStyle(color),
           }
 
     return {
         transparent,
         containerStyle,
-        inputBackgroundColor: transparent ? 'transparent' : color.neutral._100,
-        iconBackdropColor: transparent ? 'transparent' : color.neutral._200,
+        inputBackgroundColor: 'transparent',
+        iconBackdropColor: 'transparent',
     }
 }

@@ -12,7 +12,7 @@ const ChatJumpButton: React.FC<{ jump: () => void; visible: boolean }> = ({ jump
     if (!visible) return
     return (
         <Animated.View entering={FadeInDown}>
-            <View style={{ position: 'absolute', bottom: chatInputHeight + 12, right: '50%' }}>
+            <View style={{ position: 'absolute', bottom: chatInputHeight + 18, right: '50%' }}>
                 <IconButton
                     iconName="caret-down"
                     iconSize={16}

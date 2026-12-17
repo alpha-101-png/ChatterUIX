@@ -63,6 +63,7 @@
     "character.list.emptyStates.noCharactersFound": "No Characters Found. Try Importing Some!",
     "character.list.emptyStates.noCharactersMatch": "No Characters Match Search Result",
     "character.list.emptyStates.noMessages": "No Messages",
+    "character.list.headerTitle": "Chats",
     "character.list.errors.chatCreationFailed": "Chat creation backup has failed! Please report.",
     "character.list.errors.load": "Couldn't load character: {{error}}",
     "character.list.errors.nameCannotBeEmpty": "Name cannot be empty",

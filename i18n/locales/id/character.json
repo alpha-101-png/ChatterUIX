@@ -63,6 +63,7 @@
     "character.list.emptyStates.noCharactersFound": "Tidak Ditemukan Karakter. Coba Impor Beberapa!",
     "character.list.emptyStates.noCharactersMatch": "Tidak Ada Karakter yang Cocok dengan Hasil Pencarian",
     "character.list.emptyStates.noMessages": "Tidak Ada Pesan",
+    "character.list.headerTitle": "Obrolan",
     "character.list.errors.chatCreationFailed": "Pembuatan cadangan chat telah gagal! Harap laporkan.",
     "character.list.errors.load": "Tidak dapat memuat karakter: {{error}}",
     "character.list.errors.nameCannotBeEmpty": "Nama tidak boleh kosong",

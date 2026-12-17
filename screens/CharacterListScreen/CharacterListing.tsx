@@ -11,11 +11,40 @@ import { Characters, CharacterCardSummary } from '@lib/state/characters'
 import { useSelectionStore } from '@lib/state/characters/selectionStore'
 import { useCharacterSortStore } from '@lib/state/characters/sortStore'
 import { Theme } from '@lib/theme/ThemeManager'
-import { getSurfaceHairlineColor, withAlpha } from '@lib/theme/contrast'
+import { getCardCatchlightStyle, getSurfaceHairlineColor, withAlpha } from '@lib/theme/contrast'
 import { getFriendlyTimeStamp } from '@lib/utils/Time'
 
 import CharacterActionsMenu from './CharacterActionsMenu'
 import CharacterListingTags from './CharacterListingTags'
+
+/**
+ * Strips a redundant leading `<character.name>:` speaker prefix from card previews
+ * while leaving messages from other speakers or labels like `"Note: ..."` untouched.
+ */
+export const stripRedundantSpeakerPrefix = (
+    preview: string,
+    characterName?: string | null
+): string => {
+    const trimmedName = characterName?.trim()
+    if (!trimmedName) return preview
+    const trimmedPreview = preview.trimStart()
+    if (trimmedPreview.length <= trimmedName.length + 1) return preview
+    if (trimmedPreview.slice(0, trimmedName.length).toLowerCase() !== trimmedName.toLowerCase()) {
+        return preview
+    }
+    if (trimmedPreview[trimmedName.length] !== ':') return preview
+    const remainder = trimmedPreview.slice(trimmedName.length + 1).trimStart()
+    return remainder.length > 0 ? remainder : preview
+}
+
+export const formatCharacterPreview = (
+    character: Pick<CharacterCardSummary, 'name' | 'latestMessageName' | 'latestSwipeText'>,
+    emptyLabel: string
+): string => {
+    if (character.latestSwipeText === undefined || !character.latestMessageName) return emptyLabel
+    const rawPreview = `${character.latestMessageName}:  ${character.latestSwipeText.trim()}`
+    return stripRedundantSpeakerPrefix(rawPreview, character.name)
+}
 
 type CharacterListingProps = {
     character: CharacterCardSummary
@@ -47,11 +76,8 @@ const CharacterListing: React.FC<CharacterListingProps> = ({
     const isSelectionMode = selectionMode ?? storeSelectionMode
     const isSelected = isSelectionMode && (selected ?? storeSelected)
 
-    const getPreviewText = () => {
-        if (character.latestSwipeText === undefined || !character.latestMessageName)
-            return t('character.list.emptyStates.noMessages')
-        return character.latestMessageName + ':  ' + character.latestSwipeText.trim()
-    }
+    const getPreviewText = () =>
+        formatCharacterPreview(character, t('character.list.emptyStates.noMessages'))
 
     return (
         <View style={{ rowGap: 6 }}>
@@ -60,7 +86,9 @@ const CharacterListing: React.FC<CharacterListingProps> = ({
                     styles.cardContainer,
                     isSelected && {
                         borderWidth: 1.5,
+                        borderTopWidth: 1.5,
                         borderColor: color.primary._500,
+                        borderTopColor: color.primary._500,
                         backgroundColor: withAlpha(color.primary._500, 0.12),
                     },
                 ]}>
@@ -143,13 +171,13 @@ export default CharacterListing
 const useStyles = () => {
     const { color, spacing, borderRadius, fontSize } = Theme.useTheme()
     const hairlineColor = getSurfaceHairlineColor(color)
+    const catchlightStyle = getCardCatchlightStyle(color)
 
     return StyleSheet.create({
         cardContainer: {
             backgroundColor: color.neutral._200,
             borderRadius: borderRadius.l,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: hairlineColor,
+            ...catchlightStyle,
         },
 
         longButtonContainer: {

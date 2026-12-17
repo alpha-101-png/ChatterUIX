@@ -10,6 +10,7 @@ import { useShallow } from 'zustand/react/shallow'
 
 import GuideTarget from '@components/guides/GuideTarget'
 import { useBottomSheetRef } from '@components/views/BottomSheet'
+import { GlassSurface } from '@components/views/GlassSurface'
 import InputSheet from '@components/views/InputSheet'
 import { useSpringPress } from '@lib/animations/useSpringPress'
 import { AnimatedPressable } from '@lib/components/AnimatedComponents'
@@ -18,11 +19,7 @@ import { Characters } from '@lib/state/characters'
 import { useCharacterImportState } from '@lib/state/characters/importState'
 import { useCharacterSortStore } from '@lib/state/characters/sortStore'
 import { Logger } from '@lib/state/Logger'
-import {
-    getContrastingColor,
-    getFloatingShadowStyle,
-    getSurfaceHairlineColor,
-} from '@lib/theme/contrast'
+import { getContrastingColor, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
@@ -36,9 +33,8 @@ const FloatingDock: React.FC<FloatingDockProps> = ({ navigationPending, animated
     const insets = useSafeAreaInsets()
     const router = useRouter()
     const { color, fontSize } = Theme.useTheme()
-    const hairlineColor = getSurfaceHairlineColor(color)
-    const floatingShadow = getFloatingShadowStyle(color)
     const accentForeground = getContrastingColor(color.primary._500)
+    const innerActionBackground = withAlpha(color.neutral._300, 0.72)
 
     const inputRef = useBottomSheetRef()
     const newFolderRef = useBottomSheetRef()
@@ -143,15 +139,7 @@ const FloatingDock: React.FC<FloatingDockProps> = ({ navigationPending, animated
                 style={[styles.dockWrapper, { bottom: insets.bottom + 12 }, animatedStyle]}>
                 {/* Left Pill Container: Create Character (accent), Import Character, Create Folder */}
                 <GuideTarget id="main.import" style={styles.leftGuideWrapper}>
-                    <View
-                        style={[
-                            styles.leftPill,
-                            {
-                                backgroundColor: color.neutral._200,
-                                borderColor: hairlineColor,
-                            },
-                            floatingShadow,
-                        ]}>
+                    <GlassSurface borderRadius={999} style={styles.leftPill}>
                         <AnimatedPressable
                             accessibilityRole="button"
                             accessibilityLabel={t(
@@ -196,12 +184,12 @@ const FloatingDock: React.FC<FloatingDockProps> = ({ navigationPending, animated
                             style={[
                                 styles.iconCircleButton,
                                 {
-                                    backgroundColor: color.neutral._300,
+                                    backgroundColor: innerActionBackground,
                                     opacity: isImporting ? 0.5 : 1,
                                 },
                                 importSpring.animatedStyle,
                             ]}>
-                            <AntDesign name="import" size={18} color={color.text._100} />
+                            <AntDesign name="download" size={18} color={color.text._100} />
                         </AnimatedPressable>
 
                         <AnimatedPressable
@@ -218,12 +206,12 @@ const FloatingDock: React.FC<FloatingDockProps> = ({ navigationPending, animated
                             }}
                             style={[
                                 styles.iconCircleButton,
-                                { backgroundColor: color.neutral._300 },
+                                { backgroundColor: innerActionBackground },
                                 folderSpring.animatedStyle,
                             ]}>
                             <AntDesign name="folder-add" size={18} color={color.text._100} />
                         </AnimatedPressable>
-                    </View>
+                    </GlassSurface>
                 </GuideTarget>
 
                 {/* Right Detached Circle Button: Search */}
@@ -247,20 +235,18 @@ const FloatingDock: React.FC<FloatingDockProps> = ({ navigationPending, animated
                             )
                         )
                     }}
-                    style={[
-                        styles.searchCircleButton,
-                        {
-                            backgroundColor: showSearch ? color.primary._500 : color.neutral._200,
-                            borderColor: showSearch ? color.primary._500 : hairlineColor,
-                        },
-                        floatingShadow,
-                        searchSpring.animatedStyle,
-                    ]}>
-                    <AntDesign
-                        name={showSearch ? 'close' : 'search'}
-                        size={20}
-                        color={showSearch ? accentForeground : color.text._100}
-                    />
+                    style={searchSpring.animatedStyle}>
+                    <GlassSurface
+                        borderRadius={999}
+                        fillColor={showSearch ? color.primary._500 : undefined}
+                        alpha={showSearch ? 0.94 : 0.8}
+                        style={styles.searchCircleButton}>
+                        <AntDesign
+                            name={showSearch ? 'close' : 'search'}
+                            size={20}
+                            color={showSearch ? accentForeground : color.text._100}
+                        />
+                    </GlassSurface>
                 </AnimatedPressable>
             </Animated.View>
         </>
@@ -276,7 +262,7 @@ const styles = StyleSheet.create({
         right: 16,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        justifyContent: 'center',
         columnGap: 12,
         zIndex: 50,
     },
@@ -288,8 +274,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         columnGap: 6,
         padding: 6,
-        borderRadius: 999,
-        borderWidth: StyleSheet.hairlineWidth,
     },
     primaryActionButton: {
         height: 42,
@@ -314,8 +298,6 @@ const styles = StyleSheet.create({
     searchCircleButton: {
         width: 54,
         height: 54,
-        borderRadius: 999,
-        borderWidth: StyleSheet.hairlineWidth,
         alignItems: 'center',
         justifyContent: 'center',
     },

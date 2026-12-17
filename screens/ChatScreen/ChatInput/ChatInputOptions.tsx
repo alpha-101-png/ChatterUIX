@@ -109,8 +109,8 @@ const useStyles = () => {
 
     return StyleSheet.create({
         optionsButton: {
-            color: color.text._500,
-            padding: 4,
+            color: color.text._400,
+            padding: 7,
             backgroundColor: iconBackdropColor,
             borderRadius: 16,
         },

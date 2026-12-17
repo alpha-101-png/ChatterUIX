@@ -51,6 +51,22 @@ export const getRemoteConnectionLabel = (
     return presetName || modelName || null
 }
 
+const GENERIC_API_TYPE_PREFIXES = new Set([
+    'chat completions',
+    'chat completions (vision/audio)',
+    'legacy text completions',
+    'text completions',
+])
+
+const API_TYPE_PREFIX_REGEX =
+    /^(?:chat completions(?:\s*\([^)]*\))?|(?:legacy\s+)?text completions)\s*•\s*/i
+
+export const stripGenericApiTypePrefix = (label: string): string => {
+    const trimmed = label.trim()
+    const stripped = trimmed.replace(API_TYPE_PREFIX_REGEX, '').trim()
+    return stripped.length > 0 ? stripped : trimmed
+}
+
 /**
  * Splits active Remote connection details into provider/profile metadata (line 1)
  * and the active model name (line 2) for two-line status pills.
@@ -64,10 +80,13 @@ export const getRemoteConnectionParts = (
     const configName = activeConnection.configName?.trim()
     const friendlyName = activeConnection.friendlyName?.trim()
     const baseProvider = templateName || configName || null
-    const providerLabel =
-        baseProvider && friendlyName && baseProvider !== friendlyName
+    const isGenericApiType =
+        !!baseProvider && GENERIC_API_TYPE_PREFIXES.has(baseProvider.toLowerCase())
+    const rawProviderLabel =
+        baseProvider && friendlyName && baseProvider !== friendlyName && !isGenericApiType
             ? `${baseProvider} • ${friendlyName}`
             : friendlyName || baseProvider || null
+    const providerLabel = rawProviderLabel ? stripGenericApiTypePrefix(rawProviderLabel) : null
     const modelLabel = extractRemoteModelName(
         activeConnection.model,
         activeTemplate?.model?.nameParser

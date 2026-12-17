@@ -1,3 +1,23 @@
+import { StyleSheet, type ViewStyle } from 'react-native'
+
+type ThemeSurfaceColor = {
+    text?: { _100?: string; _300?: string }
+    neutral?: { _100?: string; _200?: string; _300?: string }
+    shadow?: { color: string; opacity: number }
+    mode?: 'light' | 'dark'
+}
+
+/** Shared transparent surface overrides that strip card fill, border, and shadows. */
+export const TRANSPARENT_SURFACE_STYLE: ViewStyle = {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    borderWidth: 0,
+    elevation: 0,
+    shadowOpacity: 0,
+    shadowColor: 'transparent',
+    boxShadow: [],
+}
+
 // Theme fills are opaque #RGB or #RRGGBB colours.
 export const getLuminance = (background: string): number => {
     const hex = background.slice(1)
@@ -50,19 +70,76 @@ export const withAlpha = (hexColor: string, alpha: number): string => {
     return `rgba(${r}, ${g}, ${b}, ${clamped})`
 }
 
-export const getSurfaceHairlineColor = (color: {
-    text?: { _100?: string; _300?: string }
-    neutral?: { _100?: string; _300?: string }
-    mode?: 'light' | 'dark'
-}): string => {
-    const baseText = color.text?._100 ?? color.text?._300
-    if (!baseText) return color.neutral?._300 ?? 'transparent'
-    const isLight = color.mode
+export const isLightTheme = (color: ThemeSurfaceColor): boolean =>
+    color.mode
         ? color.mode === 'light'
         : color.neutral?._100
           ? getLuminance(color.neutral._100) > 0.5
           : false
-    return withAlpha(baseText, isLight ? 0.06 : 0.08)
+
+export const getSurfaceHairlineColor = (color: ThemeSurfaceColor): string => {
+    const baseText = color.text?._100 ?? color.text?._300
+    if (!baseText) return color.neutral?._300 ?? 'transparent'
+    return withAlpha(baseText, isLightTheme(color) ? 0.06 : 0.08)
+}
+
+/** Subtle 1px top-edge catchlight for elevated cards. */
+export const getCardCatchlightStyle = (color: ThemeSurfaceColor): ViewStyle => {
+    const hairlineColor = getSurfaceHairlineColor(color)
+    const baseText = color.text?._100 ?? color.text?._300
+    const light = isLightTheme(color)
+    return {
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: hairlineColor,
+        borderTopWidth: 1,
+        borderTopColor: baseText ? withAlpha(baseText, light ? 0.08 : 0.07) : hairlineColor,
+    }
+}
+
+export const getGlassSurfaceTokens = (
+    color: ThemeSurfaceColor,
+    options?: { alpha?: number; fillColor?: string }
+) => {
+    const light = isLightTheme(color)
+    const baseSurface = options?.fillColor ?? color.neutral?._200 ?? color.neutral?._100
+    const baseInk = color.text?._100 ?? color.text?._300
+    const alpha = options?.alpha ?? 0.8
+    const backgroundColor = baseSurface ? withAlpha(baseSurface, alpha) : 'transparent'
+    const borderColor = baseInk
+        ? withAlpha(baseInk, light ? 0.1 : 0.12)
+        : (color.neutral?._300 ?? 'transparent')
+    const borderTopColor = baseInk
+        ? withAlpha(baseInk, light ? 0.16 : 0.22)
+        : (color.neutral?._300 ?? 'transparent')
+    const sheenColor = light
+        ? (color.neutral?._200 ?? color.neutral?._100)
+        : (color.text?._100 ?? color.text?._300)
+    const sheenColors: [string, string] = sheenColor
+        ? [withAlpha(sheenColor, light ? 0.35 : 0.1), withAlpha(sheenColor, 0)]
+        : ['transparent', 'transparent']
+
+    return {
+        isLight: light,
+        backgroundColor,
+        borderColor,
+        borderTopColor,
+        sheenColors,
+    }
+}
+
+/** Pure-RN Spatial + Light Glass surface style for floating controls (never cards or lists). */
+export const getGlassSurfaceStyle = (
+    color: ThemeSurfaceColor,
+    options?: { alpha?: number; fillColor?: string }
+): ViewStyle => {
+    const tokens = getGlassSurfaceTokens(color, options)
+    return {
+        backgroundColor: tokens.backgroundColor,
+        borderWidth: 1,
+        borderColor: tokens.borderColor,
+        borderTopColor: tokens.borderTopColor,
+        overflow: 'hidden',
+    }
 }
 
 export const getFloatingShadowStyle = (color: {

@@ -19,7 +19,7 @@ import Animated, {
 } from 'react-native-reanimated'
 
 import ThemedIcon, { type IconName } from '@components/icons/ThemedIcon'
-import { getSurfaceHairlineColor } from '@lib/theme/contrast'
+import { getSurfaceHairlineColor, isLightTheme, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 type HorizontalSelectorProps<T> = {
@@ -54,6 +54,9 @@ const HorizontalSelector = <T,>({
 }: HorizontalSelectorProps<T>) => {
     const { color, spacing, fontSize } = Theme.useTheme()
     const hairlineColor = getSurfaceHairlineColor(color)
+    const light = isLightTheme(color)
+    const shadow = color.shadow ?? { color: '#000000', opacity: 0.3 }
+    const thumbHighlight = light ? color.neutral._200 : color.text._100
     const viewRef = useRef<View>(null)
     const initialRender = useRef(true)
     const animatedValues = useSharedValue({
@@ -116,6 +119,15 @@ const HorizontalSelector = <T,>({
                             position: 'absolute',
                             backgroundColor: color.primary._300,
                             borderRadius: 8,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            borderColor: withAlpha(color.text._100, light ? 0.1 : 0.14),
+                            borderTopWidth: 1,
+                            borderTopColor: withAlpha(thumbHighlight, light ? 0.65 : 0.24),
+                            shadowColor: shadow.color,
+                            shadowOffset: { width: 0, height: 1 },
+                            shadowOpacity: Math.min(shadow.opacity * 0.22, 0.2),
+                            shadowRadius: 3,
+                            elevation: 2,
                         },
                         animatedStyle,
                     ]}

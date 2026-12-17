@@ -9,7 +9,7 @@ import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { Llama } from '@lib/engine/Local/LlamaLocal'
 import { useActiveConnection } from '@lib/hooks/ActiveConnection'
 import { useAppModeStore } from '@lib/state/AppMode'
-import { getSurfaceHairlineColor } from '@lib/theme/contrast'
+import { getCardCatchlightStyle } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { cleanLocalModelFilename, getRemoteConnectionParts } from '@lib/utils/connectionDisplay'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
@@ -21,7 +21,7 @@ const ActiveConnectionPill = () => {
     const { t } = useTranslation()
     const router = useRouter()
     const { color, fontSize, borderRadius } = Theme.useTheme()
-    const hairlineColor = getSurfaceHairlineColor(color)
+    const catchlightStyle = getCardCatchlightStyle(color)
     const appMode = useAppModeStore((state) => state.appMode)
     const { activeConnection, activeTemplate } = useActiveConnection()
     const loadedModel = Llama.useLlamaModelStore((state) => state.model)
@@ -62,9 +62,9 @@ const ActiveConnectionPill = () => {
                 styles.pill,
                 {
                     backgroundColor: color.neutral._200,
-                    borderColor: hairlineColor,
                     borderRadius: borderRadius.l,
                 },
+                catchlightStyle,
                 springPress.animatedStyle,
             ]}>
             <View style={styles.textColumn}>

@@ -23,6 +23,7 @@ import Alert from '@components/views/Alert'
 import { useBottomSheetRef } from '@components/views/BottomSheet'
 import CameraSheet from '@components/views/CameraSheet'
 import ContextMenu from '@components/views/ContextMenu'
+import { GlassSurface } from '@components/views/GlassSurface'
 import ThemedSpinner from '@components/views/ThemedSpinner'
 import { XAxisOnlyTransition } from '@lib/animations/transitions'
 import { useSpringPress } from '@lib/animations/useSpringPress'
@@ -164,80 +165,81 @@ const ChatInput = () => {
             style={[
                 {
                     position: 'absolute',
-                    width: '98%',
-                    alignSelf: 'center',
-                    bottom: 4,
-                    paddingVertical: spacing.sm,
-                    paddingHorizontal: spacing.sm,
-                    borderRadius: 16,
+                    left: 14,
+                    right: 14,
+                    bottom: 8,
                     rowGap: spacing.m,
+                    zIndex: 50,
                 },
-                containerStyle,
+                transparent ? containerStyle : { backgroundColor: 'transparent' },
             ]}>
-            <Animated.FlatList
-                itemLayoutAnimation={LinearTransition}
-                style={{
-                    display: attachments.length > 0 ? 'flex' : 'none',
-
-                    backgroundColor: transparent ? 'transparent' : color.neutral._200,
-                    borderRadius: borderRadius.m,
-                }}
-                horizontal
-                contentContainerStyle={{ columnGap: spacing.xl, padding: spacing.l }}
-                data={attachments}
-                keyExtractor={(item) => item.uri}
-                renderItem={({ item }) => {
-                    return (
-                        <Animated.View
-                            entering={BounceIn}
-                            exiting={ZoomOut.duration(100)}
-                            style={{ alignItems: 'center', rowGap: 8 }}>
-                            {item.type === 'image' ? (
-                                <Image
-                                    source={{ uri: item.uri }}
-                                    style={{
-                                        width: 128,
-                                        height: undefined,
-                                        aspectRatio: 1,
-                                        borderRadius: borderRadius.m,
-                                        borderWidth: 1,
-                                        borderColor: color.primary._500,
-                                    }}
-                                />
-                            ) : (
-                                <View style={{ width: 292, paddingRight: 32 }}>
-                                    <AudioAttachment
-                                        source={{
-                                            uri: item.uri,
-                                            name: item.name,
-                                            chatId: chatId ?? -1,
+            <GlassSurface
+                transparent={transparent}
+                borderRadius={borderRadius.l}
+                containerStyle={{ display: attachments.length > 0 ? 'flex' : 'none' }}>
+                <Animated.FlatList
+                    itemLayoutAnimation={LinearTransition}
+                    style={{
+                        backgroundColor: 'transparent',
+                        borderRadius: borderRadius.l,
+                    }}
+                    horizontal
+                    contentContainerStyle={{ columnGap: spacing.xl, padding: spacing.l }}
+                    data={attachments}
+                    keyExtractor={(item) => item.uri}
+                    renderItem={({ item }) => {
+                        return (
+                            <Animated.View
+                                entering={BounceIn}
+                                exiting={ZoomOut.duration(100)}
+                                style={{ alignItems: 'center', rowGap: 8 }}>
+                                {item.type === 'image' ? (
+                                    <Image
+                                        source={{ uri: item.uri }}
+                                        style={{
+                                            width: 128,
+                                            height: undefined,
+                                            aspectRatio: 1,
+                                            borderRadius: borderRadius.m,
+                                            borderWidth: 1,
+                                            borderColor: color.primary._500,
                                         }}
                                     />
-                                </View>
-                            )}
+                                ) : (
+                                    <View style={{ width: 292, paddingRight: 32 }}>
+                                        <AudioAttachment
+                                            source={{
+                                                uri: item.uri,
+                                                name: item.name,
+                                                chatId: chatId ?? -1,
+                                            }}
+                                        />
+                                    </View>
+                                )}
 
-                            <IconButton
-                                iconName="close"
-                                iconSize={16}
-                                viewStyle={{
-                                    position: 'absolute',
-                                    top: 6,
-                                    right: item.type === 'image' ? 6 : 0,
-                                    paddingHorizontal: 5,
-                                    paddingVertical: 5,
-                                    borderRadius: borderRadius.xl3,
-                                    borderWidth: 1,
-                                    borderColor: color.neutral._400,
-                                    backgroundColor: color.neutral._100,
-                                }}
-                                onPress={() => {
-                                    setAttachments(attachments.filter((a) => a.uri !== item.uri))
-                                }}
-                            />
-                        </Animated.View>
-                    )
-                }}
-            />
+                                <IconButton
+                                    iconName="close"
+                                    iconSize={16}
+                                    viewStyle={{
+                                        position: 'absolute',
+                                        top: 6,
+                                        right: item.type === 'image' ? 6 : 0,
+                                        paddingHorizontal: 5,
+                                        paddingVertical: 5,
+                                        borderRadius: borderRadius.xl3,
+                                        borderWidth: 1,
+                                        borderColor: color.neutral._400,
+                                        backgroundColor: color.neutral._100,
+                                    }}
+                                    onPress={() => {
+                                        setAttachments(attachments.filter((a) => a.uri !== item.uri))
+                                    }}
+                                />
+                            </Animated.View>
+                        )
+                    }}
+                />
+            </GlassSurface>
             <AudioRecordingSheet
                 ref={recordingSheetRef}
                 chatId={chatId ?? -1}
@@ -259,173 +261,199 @@ const ChatInput = () => {
             <View
                 style={{
                     flexDirection: 'row',
-                    alignItems: 'center',
-                    columnGap: spacing.m,
+                    alignItems: 'flex-end',
+                    columnGap: 10,
                     backgroundColor: transparent ? 'transparent' : undefined,
                 }}>
-                <Animated.View layout={XAxisOnlyTransition}>
-                    {!hideOptions && (
-                        <Animated.View
-                            entering={FadeIn}
-                            exiting={FadeOut}
-                            style={{
-                                flexDirection: 'row',
-                                columnGap: 8,
-                                alignItems: 'center',
-                            }}>
-                            <ChatOptions disabled={!activeProvider} />
-                            <ContextMenu disabled={!activeProvider} placement="top">
-                                <ContextMenu.Trigger
-                                    icon="paper-clip"
-                                    iconSize={20}
+                <GlassSurface
+                    transparent={transparent}
+                    borderRadius={26}
+                    containerStyle={{ flex: 1 }}
+                    style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-end',
+                        paddingLeft: 8,
+                        paddingRight: 14,
+                        paddingVertical: 6,
+                        columnGap: 4,
+                        minHeight: 52,
+                    }}>
+                    <Animated.View
+                        layout={XAxisOnlyTransition}
+                        style={{ minHeight: 38, justifyContent: 'center' }}>
+                        {!hideOptions && (
+                            <Animated.View
+                                entering={FadeIn}
+                                exiting={FadeOut}
+                                style={{
+                                    flexDirection: 'row',
+                                    columnGap: 4,
+                                    alignItems: 'center',
+                                }}>
+                                <ChatOptions disabled={!activeProvider} />
+                                <ContextMenu disabled={!activeProvider} placement="top">
+                                    <ContextMenu.Trigger
+                                        icon="paper-clip"
+                                        iconSize={19}
+                                        iconStyle={{
+                                            color: color.text._400,
+                                            padding: 7,
+                                            backgroundColor: iconBackdropColor,
+                                            borderRadius: 16,
+                                            opacity: activeProvider ? 1 : 0.5,
+                                        }}
+                                    />
+                                    <ContextMenu.Body>
+                                        <ContextMenu.Button
+                                            label={t('chat.input.actions.takePicture')}
+                                            icon="camera"
+                                            onPress={() => {
+                                                cameraSheetRef.current?.open()
+                                            }}
+                                        />
+                                        <ContextMenu.Button
+                                            label={t('audio.record')}
+                                            icon="audio"
+                                            onPress={() => recordingSheetRef.current?.open()}
+                                        />
+                                        <ContextMenu.Button
+                                            label={t('audio.add')}
+                                            icon="sound"
+                                            closeOnPress={false}
+                                            onPress={async (close) => {
+                                                close()
+                                                try {
+                                                    await pickAudio()
+                                                } catch (error) {
+                                                    Logger.errorToast(t('audio.addFailed'), error)
+                                                }
+                                            }}
+                                        />
+                                        <ContextMenu.Button
+                                            label={t('chat.input.actions.addImage')}
+                                            icon="picture"
+                                            closeOnPress={false}
+                                            onPress={async (close) => {
+                                                close()
+                                                handlePickImage()
+                                            }}
+                                        />
+                                    </ContextMenu.Body>
+                                </ContextMenu>
+                            </Animated.View>
+                        )}
+                        {hideOptions && (
+                            <Animated.View entering={FadeIn} exiting={FadeOut}>
+                                <IconButton
+                                    iconSize={18}
                                     iconStyle={{
                                         color: color.text._400,
-                                        padding: 6,
-                                        backgroundColor: iconBackdropColor,
-                                        borderRadius: 16,
-                                        opacity: activeProvider ? 1 : 0.5,
                                     }}
+                                    viewStyle={{
+                                        paddingHorizontal: 6,
+                                        paddingVertical: 6,
+                                        backgroundColor: iconBackdropColor,
+                                        borderRadius: 32,
+                                    }}
+                                    variant="tertiary"
+                                    iconName="right"
+                                    onPress={() => setHideOptions(false)}
                                 />
-                                <ContextMenu.Body>
-                                    <ContextMenu.Button
-                                        label={t('chat.input.actions.takePicture')}
-                                        icon="camera"
-                                        onPress={() => {
-                                            cameraSheetRef.current?.open()
-                                        }}
-                                    />
-                                    <ContextMenu.Button
-                                        label={t('audio.record')}
-                                        icon="audio"
-                                        onPress={() => recordingSheetRef.current?.open()}
-                                    />
-                                    <ContextMenu.Button
-                                        label={t('audio.add')}
-                                        icon="sound"
-                                        closeOnPress={false}
-                                        onPress={async (close) => {
-                                            close()
-                                            try {
-                                                await pickAudio()
-                                            } catch (error) {
-                                                Logger.errorToast(t('audio.addFailed'), error)
-                                            }
-                                        }}
-                                    />
-                                    <ContextMenu.Button
-                                        label={t('chat.input.actions.addImage')}
-                                        icon="picture"
-                                        closeOnPress={false}
-                                        onPress={async (close) => {
-                                            close()
-                                            handlePickImage()
-                                        }}
-                                    />
-                                </ContextMenu.Body>
-                            </ContextMenu>
-                        </Animated.View>
-                    )}
-                    {hideOptions && (
-                        <Animated.View entering={FadeIn} exiting={FadeOut}>
-                            <IconButton
-                                iconSize={18}
-                                iconStyle={{
-                                    color: color.text._400,
-                                }}
-                                viewStyle={{
-                                    paddingHorizontal: 5,
-                                    paddingVertical: 5,
-                                    backgroundColor: iconBackdropColor,
-                                    borderRadius: 32,
-                                }}
-                                variant="tertiary"
-                                iconName="right"
-                                onPress={() => setHideOptions(false)}
-                            />
-                        </Animated.View>
-                    )}
-                </Animated.View>
-                <AnimatedTextInput
-                    layout={XAxisOnlyTransition}
-                    ref={inputRef}
-                    style={[
-                        {
-                            color: color.text._100,
-                            backgroundColor: inputBackgroundColor,
-                            flex: 1,
-                            borderWidth: 2,
-                            borderColor: activeProvider ? color.primary._300 : color.primary._100,
-                            borderRadius: borderRadius.l,
-                            paddingHorizontal: spacing.m,
-                            paddingVertical: spacing.m,
-                        },
-                        chatFontFamily ? { fontFamily: chatFontFamily } : undefined,
-                    ]}
-                    onPress={() => {
-                        setHideOptions(!!newMessage)
-                    }}
-                    numberOfLines={8}
-                    placeholder={
-                        activeProvider
-                            ? t('chat.input.message')
-                            : mode === 'local'
-                              ? t('chat.input.noModelLoaded')
-                              : t('chat.input.noConnection')
-                    }
-                    editable={activeProvider}
-                    placeholderTextColor={color.text._700}
-                    value={newMessage}
-                    onChangeText={(text) => {
-                        setHideOptions(!!text)
-                        setNewMessage(text)
-                    }}
-                    multiline
-                    submitBehavior={
-                        sendOnEnter ? (isPreparingAudio ? 'submit' : 'blurAndSubmit') : 'newline'
-                    }
-                    onSubmitEditing={sendOnEnter ? handleSend : undefined}
-                />
+                            </Animated.View>
+                        )}
+                    </Animated.View>
+                    <AnimatedTextInput
+                        layout={XAxisOnlyTransition}
+                        ref={inputRef}
+                        style={[
+                            {
+                                color: color.text._100,
+                                backgroundColor: inputBackgroundColor,
+                                flex: 1,
+                                minHeight: 38,
+                                maxHeight: 160,
+                                paddingHorizontal: 6,
+                                paddingVertical: 8,
+                                textAlignVertical: 'center',
+                            },
+                            chatFontFamily ? { fontFamily: chatFontFamily } : undefined,
+                        ]}
+                        onPress={() => {
+                            setHideOptions(!!newMessage)
+                        }}
+                        numberOfLines={8}
+                        placeholder={
+                            activeProvider
+                                ? t('chat.input.message')
+                                : mode === 'local'
+                                  ? t('chat.input.noModelLoaded')
+                                  : t('chat.input.noConnection')
+                        }
+                        editable={activeProvider}
+                        placeholderTextColor={color.text._500}
+                        value={newMessage}
+                        onChangeText={(text) => {
+                            setHideOptions(!!text)
+                            setNewMessage(text)
+                        }}
+                        multiline
+                        submitBehavior={
+                            sendOnEnter ? (isPreparingAudio ? 'submit' : 'blurAndSubmit') : 'newline'
+                        }
+                        onSubmitEditing={sendOnEnter ? handleSend : undefined}
+                    />
+                </GlassSurface>
+
                 <Animated.View layout={XAxisOnlyTransition}>
                     <Animated.View style={sendSpring.animatedStyle}>
-                        <TouchableOpacity
-                            disabled={sendDisabled}
-                            onPressIn={sendSpring.onPressIn}
-                            onPressOut={sendSpring.onPressOut}
-                            style={{
-                                borderRadius: borderRadius.m,
-                                backgroundColor: !activeProvider
-                                    ? inputBackgroundColor
+                        <GlassSurface
+                            transparent={transparent && !activeProvider}
+                            borderRadius={999}
+                            fillColor={
+                                !activeProvider
+                                    ? undefined
                                     : isGenerating
                                       ? color.error._500
-                                      : color.primary._500,
-                                padding: spacing.s,
-                                borderWidth: 2,
-                                borderColor: !activeProvider
-                                    ? color.primary._100
-                                    : isGenerating
-                                      ? color.error._500
-                                      : color.primary._500,
-                            }}
-                            onPress={isGenerating ? abortResponse : handleSend}>
-                            {isPreparingAudio && !isGenerating ? (
-                                <ThemedSpinner
-                                    size={24}
-                                    color={getContrastingColor(color.primary._500)}
-                                />
-                            ) : (
-                                <MaterialIcons
-                                    name={isGenerating ? 'stop' : 'send'}
-                                    color={
-                                        isGenerating
-                                            ? '#111111'
-                                            : activeProvider
-                                              ? getContrastingColor(color.primary._500)
-                                              : color.text._700
-                                    }
-                                    size={24}
-                                />
-                            )}
-                        </TouchableOpacity>
+                                      : color.primary._500
+                            }
+                            alpha={!activeProvider ? 0.8 : 0.94}>
+                            <TouchableOpacity
+                                disabled={sendDisabled}
+                                onPressIn={sendSpring.onPressIn}
+                                onPressOut={sendSpring.onPressOut}
+                                style={{
+                                    width: 52,
+                                    height: 52,
+                                    borderRadius: 999,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundColor: !activeProvider
+                                        ? 'transparent'
+                                        : isGenerating
+                                          ? color.error._500
+                                          : color.primary._500,
+                                }}
+                                onPress={isGenerating ? abortResponse : handleSend}>
+                                {isPreparingAudio && !isGenerating ? (
+                                    <ThemedSpinner
+                                        size={22}
+                                        color={getContrastingColor(color.primary._500)}
+                                    />
+                                ) : (
+                                    <MaterialIcons
+                                        name={isGenerating ? 'stop' : 'send'}
+                                        color={
+                                            isGenerating
+                                                ? getContrastingColor(color.error._500)
+                                                : activeProvider
+                                                  ? getContrastingColor(color.primary._500)
+                                                  : color.text._500
+                                        }
+                                        size={22}
+                                    />
+                                )}
+                            </TouchableOpacity>
+                        </GlassSurface>
                     </Animated.View>
                 </Animated.View>
             </View>

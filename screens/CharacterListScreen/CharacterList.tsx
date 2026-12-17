@@ -17,6 +17,7 @@ import GuideTarget from '@components/guides/GuideTarget'
 import Alert from '@components/views/Alert'
 import { useBottomSheetRef } from '@components/views/BottomSheet'
 import Drawer from '@components/views/Drawer'
+import { FloatingBottomGradient } from '@components/views/GlassSurface'
 import InputSheet from '@components/views/InputSheet'
 import { useLiveQueryAsync } from '@lib/hooks/liveQuery'
 import { Characters, CharacterCardSummary } from '@lib/state/characters'
@@ -420,6 +421,7 @@ const CharacterList: React.FC = () => {
                 bodyContainerStyle={{ paddingTop: 16 }}
             />
 
+            <FloatingBottomGradient visible={!selectionMode} height={108 + insets.bottom} />
             {selectionMode ? (
                 <SelectionBar allCharacterIds={allCharacterIds} bottomInset={insets.bottom} />
             ) : (

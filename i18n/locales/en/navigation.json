@@ -14,5 +14,7 @@
     "navigation.settings": "Settings",
     "navigation.tts": "TTS",
     "navigation.dev_onboarding": "[DEV] Restart onboarding",
-    "navigation.dev_guides": "[DEV] Replay interface guides"
+    "navigation.dev_guides": "[DEV] Replay interface guides",
+    "navigation.sections.modelAndPrompt": "MODEL & PROMPT",
+    "navigation.sections.app": "APP"
 }

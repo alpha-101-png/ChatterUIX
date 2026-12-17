@@ -1,6 +1,9 @@
 import React, { act } from 'react'
 
-import CharacterListing from '../screens/CharacterListScreen/CharacterListing'
+import CharacterListing, {
+    formatCharacterPreview,
+    stripRedundantSpeakerPrefix,
+} from '../screens/CharacterListScreen/CharacterListing'
 import FolderListing from '../screens/CharacterListScreen/FolderListing'
 import type { CharacterCardSummary } from '../lib/state/characters'
 
@@ -245,4 +248,30 @@ test('CharacterListing renders folder badge only during global search', () => {
     expect(hiddenTexts).not.toContain('Favorites')
 
     act(() => renderer.unmount())
+})
+
+test('stripRedundantSpeakerPrefix removes only matching leading character name prefixes', () => {
+    expect(stripRedundantSpeakerPrefix('Alice:  Hello there!', 'Alice')).toBe('Hello there!')
+    expect(stripRedundantSpeakerPrefix('  alice: Hello again', ' Alice ')).toBe('Hello again')
+    expect(stripRedundantSpeakerPrefix('User:  Hey Alice!', 'Alice')).toBe('User:  Hey Alice!')
+    expect(stripRedundantSpeakerPrefix('Note: remember this', 'Alice')).toBe('Note: remember this')
+    expect(stripRedundantSpeakerPrefix('Alice:  Note: remember this', 'Alice')).toBe(
+        'Note: remember this'
+    )
+    expect(stripRedundantSpeakerPrefix('Alice: Hello', '')).toBe('Alice: Hello')
+    expect(stripRedundantSpeakerPrefix('Alice:   ', 'Alice')).toBe('Alice:   ')
+    expect(stripRedundantSpeakerPrefix('Alice: Hello', 'Al')).toBe('Alice: Hello')
+
+    expect(
+        formatCharacterPreview(
+            { name: 'Alice', latestMessageName: 'Alice', latestSwipeText: 'Good morning' },
+            'No Messages'
+        )
+    ).toBe('Good morning')
+    expect(
+        formatCharacterPreview(
+            { name: 'Alice', latestMessageName: 'User', latestSwipeText: 'Hi!' },
+            'No Messages'
+        )
+    ).toBe('User:  Hi!')
 })

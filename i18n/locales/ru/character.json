@@ -63,6 +63,7 @@
     "character.list.emptyStates.noCharactersFound": "Персонажи не найдены. Попробуйте импортировать!",
     "character.list.emptyStates.noCharactersMatch": "Персонажи не соответствуют результату поиска",
     "character.list.emptyStates.noMessages": "Нет сообщений",
+    "character.list.headerTitle": "Чаты",
     "character.list.errors.chatCreationFailed": "Ошибка резервной копии при создании чата! Пожалуйста, сообщите об этом.",
     "character.list.errors.load": "Не удалось загрузить персонажа: {{error}}",
     "character.list.errors.nameCannotBeEmpty": "Имя не может быть пустым",

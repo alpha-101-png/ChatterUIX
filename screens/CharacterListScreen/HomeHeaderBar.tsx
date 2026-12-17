@@ -9,8 +9,6 @@ import { useShallow } from 'zustand/react/shallow'
 
 import GuideTarget from '@components/guides/GuideTarget'
 import Drawer from '@components/views/Drawer'
-import { useLiveQueryAsync } from '@lib/hooks/liveQuery'
-import { Characters } from '@lib/state/characters'
 import { useCharacterSortStore } from '@lib/state/characters/sortStore'
 import { getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
@@ -23,33 +21,16 @@ const HomeHeaderBar: React.FC = () => {
     const hairlineColor = getSurfaceHairlineColor(color)
     const searchInputRef = useRef<TextInput>(null)
 
-    const { showSearch, setShowSearch, textFilter, setTextFilter, currentFolderId } =
-        useCharacterSortStore(
-            useShallow((state) => ({
-                showSearch: state.showSearch,
-                setShowSearch: state.setShowSearch,
-                textFilter: state.textFilter,
-                setTextFilter: state.setTextFilter,
-                currentFolderId: state.currentFolderId,
-            }))
-        )
+    const { showSearch, setShowSearch, textFilter, setTextFilter } = useCharacterSortStore(
+        useShallow((state) => ({
+            showSearch: state.showSearch,
+            setShowSearch: state.setShowSearch,
+            textFilter: state.textFilter,
+            setTextFilter: state.setTextFilter,
+        }))
+    )
 
-    const { data: folderData } = useLiveQueryAsync(Characters.db.folders.liveList(), {
-        key: ['folder-list-header-title'],
-        watch: [{ table: 'character_folders' }],
-    })
-
-    const currentFolder =
-        typeof currentFolderId === 'number'
-            ? (folderData.find((f) => f.id === currentFolderId) ?? null)
-            : null
-
-    const headerTitle =
-        currentFolderId === undefined
-            ? t('character.folders.folders', 'Folders')
-            : currentFolderId === null
-              ? t('character.folders.ungrouped', 'Ungrouped')
-              : (currentFolder?.name ?? t('character.folders.folders', 'Folders'))
+    const headerTitle = t('character.list.headerTitle', 'Chats')
 
     useEffect(() => {
         if (!showSearch) return

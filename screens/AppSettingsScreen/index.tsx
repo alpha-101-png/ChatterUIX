@@ -2,6 +2,7 @@ import Constants from 'expo-constants'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet, View } from 'react-native'
 
+import SettingsGroup from '@components/settings/SettingsGroup'
 import SettingsLink from '@components/settings/SettingsLink'
 import SettingsPage from '@components/settings/SettingsPage'
 import TText from '@components/text/TText'
@@ -17,49 +18,68 @@ const AppSettingsMenu = () => {
 
     return (
         <SettingsPage title={t('settings.title')}>
-            <SettingsLink
-                href="/settings/appearance"
-                icon="skin"
-                title={t('settings.categories.appearance.title')}
-                description={t('settings.categories.appearance.description')}
-            />
-            <SettingsLink
-                href="/settings/chat"
-                icon="message"
-                title={t('settings.categories.chat.title')}
-                description={t('settings.categories.chat.description')}
-            />
-            <SettingsLink
-                href="/settings/generation"
-                icon="control"
-                title={t('settings.categories.generation.title')}
-                description={t('settings.categories.generation.description')}
-            />
-            <SettingsLink
-                href="/settings/device"
-                icon="bell"
-                title={t('settings.categories.device.title')}
-                description={t('settings.categories.device.description')}
-            />
-            <SettingsLink
-                href="/settings/data"
-                icon="database"
-                title={t('settings.categories.data.title')}
-                description={t('settings.categories.data.description')}
-            />
-            <SettingsLink
-                href="/settings/privacy"
-                icon="lock"
-                title={t('settings.categories.privacy.title')}
-                description={t('settings.categories.privacy.description')}
-            />
-            <LanguageSettings />
-            <SettingsLink
-                href="/settings/advanced"
-                icon="code"
-                title={t('settings.categories.advanced.title')}
-                description={t('settings.categories.advanced.description')}
-            />
+            <SettingsGroup title={t('settings.sections.interface', 'INTERFACE')}>
+                <SettingsLink
+                    grouped
+                    href="/settings/appearance"
+                    icon="skin"
+                    title={t('settings.categories.appearance.title')}
+                    description={t('settings.categories.appearance.description')}
+                />
+                <LanguageSettings grouped />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settings.sections.roleplay', 'ROLEPLAY')}>
+                <SettingsLink
+                    grouped
+                    href="/settings/chat"
+                    icon="message"
+                    title={t('settings.categories.chat.title')}
+                    description={t('settings.categories.chat.description')}
+                />
+                <SettingsLink
+                    grouped
+                    href="/settings/generation"
+                    icon="control"
+                    title={t('settings.categories.generation.title')}
+                    description={t('settings.categories.generation.description')}
+                />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settings.sections.deviceAndData', 'DEVICE & DATA')}>
+                <SettingsLink
+                    grouped
+                    href="/settings/device"
+                    icon="bell"
+                    title={t('settings.categories.device.title')}
+                    description={t('settings.categories.device.description')}
+                />
+                <SettingsLink
+                    grouped
+                    href="/settings/data"
+                    icon="database"
+                    title={t('settings.categories.data.title')}
+                    description={t('settings.categories.data.description')}
+                />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settings.sections.system', 'SYSTEM')}>
+                <SettingsLink
+                    grouped
+                    href="/settings/privacy"
+                    icon="lock"
+                    title={t('settings.categories.privacy.title')}
+                    description={t('settings.categories.privacy.description')}
+                />
+                <SettingsLink
+                    grouped
+                    href="/settings/advanced"
+                    icon="code"
+                    title={t('settings.categories.advanced.title')}
+                    description={t('settings.categories.advanced.description')}
+                />
+            </SettingsGroup>
+
             <View style={styles.footerBadgeContainer}>
                 <View style={styles.footerBadge}>
                     <TText color="300" size={12} style={styles.footerTitle}>

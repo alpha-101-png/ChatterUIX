@@ -14,5 +14,7 @@
     "navigation.settings": "Настройки",
     "navigation.tts": "TTS",
     "navigation.dev_onboarding": "[DEV] Повторить начальную настройку",
-    "navigation.dev_guides": "[DEV] Повторить обучение интерфейсу"
+    "navigation.dev_guides": "[DEV] Повторить обучение интерфейсу",
+    "navigation.sections.modelAndPrompt": "МОДЕЛЬ И ПРОМПТ",
+    "navigation.sections.app": "ПРИЛОЖЕНИЕ"
 }

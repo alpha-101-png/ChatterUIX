@@ -375,6 +375,56 @@ describe('connectionDisplay helpers and ActiveConnectionPill', () => {
                 name: 'My Model',
             })
         ).toBe('My Model.gguf')
+
+        // Strips generic Chat Completions / Text Completions API-type prefix when a profile name exists.
+        expect(
+            getRemoteConnectionParts(
+                {
+                    id: 2,
+                    friendlyName: 'DeepSeek V3',
+                    configName: 'Chat Completions',
+                    model: { id: 'deepseek-chat' },
+                    endpoint: '',
+                    modelEndpoint: '',
+                    prefill: '',
+                    firstMessage: '',
+                    key: '',
+                },
+                {
+                    version: 1,
+                    name: 'Chat Completions',
+                    model: {
+                        useModelContextLength: true,
+                        nameParser: 'id',
+                        contextSizeParser: '',
+                        modelListParser: '',
+                    },
+                } as any
+            )
+        ).toEqual({
+            providerLabel: 'DeepSeek V3',
+            modelLabel: 'deepseek-chat',
+        })
+
+        expect(
+            getRemoteConnectionParts(
+                {
+                    id: 3,
+                    friendlyName: '',
+                    configName: 'Chat Completions',
+                    model: 'local-model',
+                    endpoint: '',
+                    modelEndpoint: '',
+                    prefill: '',
+                    firstMessage: '',
+                    key: '',
+                },
+                undefined
+            )
+        ).toEqual({
+            providerLabel: 'Chat Completions',
+            modelLabel: 'local-model',
+        })
     })
 
     test('ActiveConnectionPill displays two-line active/empty states and routes to connections or models', () => {

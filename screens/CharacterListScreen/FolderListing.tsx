@@ -6,7 +6,7 @@ import Animated from 'react-native-reanimated'
 import ContextMenu from '@components/views/ContextMenu'
 import { useSpringPress } from '@lib/animations/useSpringPress'
 import { AnimatedPressable } from '@lib/components/AnimatedComponents'
-import { getSurfaceHairlineColor, withAlpha } from '@lib/theme/contrast'
+import { getCardCatchlightStyle, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 export type FolderListingItem = {
@@ -127,15 +127,14 @@ export default FolderListing
 
 const useStyles = () => {
     const { color, spacing, borderRadius, fontSize } = Theme.useTheme()
-    const hairlineColor = getSurfaceHairlineColor(color)
+    const catchlightStyle = getCardCatchlightStyle(color)
     return StyleSheet.create({
         container: {
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: color.neutral._200,
             borderRadius: borderRadius.l,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: hairlineColor,
+            ...catchlightStyle,
             paddingVertical: spacing.l,
             paddingHorizontal: spacing.l,
             columnGap: spacing.l,

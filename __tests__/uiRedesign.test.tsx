@@ -1,6 +1,7 @@
 import React, { act } from 'react'
 import { StyleSheet, TextInput } from 'react-native'
 
+import SettingsGroup from '../components/settings/SettingsGroup'
 import SettingsLink from '../components/settings/SettingsLink'
 import SettingsDrawer from '../components/views/SettingsDrawer'
 import RouteList from '../components/views/SettingsDrawer/RouteList'
@@ -8,7 +9,13 @@ import UserInfo from '../components/views/SettingsDrawer/UserInfo'
 import { useSelectionStore } from '../lib/state/characters/selectionStore'
 import { useCharacterSortStore } from '../lib/state/characters/sortStore'
 import { DefaultColorSchemes } from '../lib/theme/ThemeColor'
-import { getSurfaceHairlineColor, withAlpha } from '../lib/theme/contrast'
+import {
+    getCardCatchlightStyle,
+    getGlassSurfaceStyle,
+    getSurfaceHairlineColor,
+    withAlpha,
+} from '../lib/theme/contrast'
+import { getFriendlyTimeStamp } from '../lib/utils/Time'
 import LanguageSettings from '../screens/AppSettingsScreen/LanguageSettings'
 import CharacterActionsMenu from '../screens/CharacterListScreen/CharacterActionsMenu'
 import FloatingDock from '../screens/CharacterListScreen/FloatingDock'
@@ -322,6 +329,28 @@ describe('Theme surface elevation helpers', () => {
         expect(getSurfaceHairlineColor(DefaultColorSchemes.lavenderLight)).toBe(
             'rgba(37, 33, 50, 0.06)'
         )
+
+        const darkGlass = getGlassSurfaceStyle(DefaultColorSchemes.lavenderDark)
+        expect(darkGlass.backgroundColor).toBe('rgba(38, 34, 46, 0.8)')
+        expect(darkGlass.borderWidth).toBe(1)
+        expect(darkGlass.overflow).toBe('hidden')
+        expect(darkGlass.borderTopColor).toBe('rgba(244, 244, 244, 0.22)')
+
+        const lightGlass = getGlassSurfaceStyle(DefaultColorSchemes.lavenderLight)
+        expect(lightGlass.backgroundColor).toBe('rgba(255, 255, 255, 0.8)')
+        expect(lightGlass.borderTopColor).toBe('rgba(37, 33, 50, 0.16)')
+
+        const cardCatchlight = getCardCatchlightStyle(DefaultColorSchemes.lavenderDark)
+        expect(cardCatchlight.borderTopWidth).toBe(1)
+        expect(cardCatchlight.borderTopColor).toBe('rgba(244, 244, 244, 0.07)')
+    })
+
+    test('getFriendlyTimeStamp formats same-day timestamps without seconds', () => {
+        const now = Date.now()
+        const formatted = getFriendlyTimeStamp(now - 5000)
+        // Must include hours:minutes without trailing :SS seconds.
+        expect(formatted).toMatch(/\d{1,2}:\d{2}/)
+        expect(formatted).not.toMatch(/:\d{2}:\d{2}/)
     })
 })
 
@@ -366,11 +395,13 @@ describe('Navigation Drawer redesign', () => {
             .findAllByType('Text')
             .map((node: any) => node.props.children)
         const expectedRoutes = [
+            'MODEL & PROMPT',
             'navigation.api',
             'navigation.sampler',
             'navigation.formatting',
             'navigation.dataSources',
             'navigation.tts',
+            'APP',
             'navigation.settings',
             'navigation.logs',
             'navigation.about',
@@ -395,15 +426,20 @@ describe('Home Screen dock, header search, and character row gestures', () => {
         })
 
         const dockWrapper = renderer.root.findByType('AnimatedView')
-        expect(StyleSheet.flatten(dockWrapper.props.style).bottom).toBe(28)
+        const dockStyle = StyleSheet.flatten(dockWrapper.props.style)
+        expect(dockStyle.bottom).toBe(28)
+        expect(dockStyle.justifyContent).toBe('center')
+        expect(dockStyle.columnGap).toBe(12)
 
         const searchBtn = renderer.root.findByProps({ accessibilityLabel: 'Search' })
+        expect(searchBtn.findByType('AntDesign').props.name).toBe('search')
         act(() => {
             searchBtn.props.onPress()
         })
         expect(useCharacterSortStore.getState().showSearch).toBe(true)
 
         const importBtn = renderer.root.findByProps({ accessibilityLabel: 'Import From File' })
+        expect(importBtn.findByType('AntDesign').props.name).toBe('download')
         act(() => {
             importBtn.props.onPress()
         })
@@ -421,7 +457,13 @@ describe('Home Screen dock, header search, and character row gestures', () => {
         })
 
         expect(renderer.root.findAllByType(TextInput)).toHaveLength(0)
-        expect(renderer.root.findByType('Text').props.children).toBe('Folders')
+        expect(renderer.root.findByType('Text').props.children).toBe('Chats')
+
+        // Active folder changes do not duplicate the selected folder chip in the top header.
+        act(() => {
+            useCharacterSortStore.getState().setCurrentFolder(null)
+        })
+        expect(renderer.root.findByType('Text').props.children).toBe('Chats')
 
         act(() => {
             useCharacterSortStore.getState().setShowSearch(true)
@@ -530,9 +572,47 @@ describe('Settings card alignment and stepped surface styling', () => {
         expect(privacyStyle.backgroundColor).toBe(DefaultColorSchemes.lavenderDark.neutral._200)
         expect(privacyStyle.borderWidth).toBe(StyleSheet.hairlineWidth)
 
+        // Grouped mode merges rows inside SettingsGroup with 36x36 accent icon squares and flush alignment.
+        let groupedRenderer: any
+        act(() => {
+            groupedRenderer = create(
+                <SettingsGroup title="INTERFACE">
+                    <SettingsLink
+                        grouped
+                        href="/settings/appearance"
+                        icon="skin"
+                        title="Appearance"
+                        description="Themes, backgrounds and chat styling"
+                    />
+                    <LanguageSettings grouped />
+                </SettingsGroup>
+            )
+        })
+        const groupedButtons = groupedRenderer.root.findAllByType('AnimatedPressable')
+        expect(groupedButtons).toHaveLength(2)
+        const firstRowStyle = StyleSheet.flatten(groupedButtons[0].props.style)
+        const secondRowStyle = StyleSheet.flatten(groupedButtons[1].props.style)
+        expect(firstRowStyle.marginHorizontal).toBe(0)
+        expect(secondRowStyle.marginHorizontal).toBe(0)
+        expect(firstRowStyle.paddingHorizontal).toBe(secondRowStyle.paddingHorizontal)
+
+        const groupedTexts = groupedRenderer.root
+            .findAllByType('Text')
+            .map((node: any) => node.props.children)
+        expect(groupedTexts).toContain('INTERFACE')
+        expect(groupedTexts).toContain('App display language')
+
+        const iconBoxes = groupedRenderer.root
+            .findAllByType('View')
+            .filter((node: any) => StyleSheet.flatten(node.props.style)?.width === 36)
+        expect(iconBoxes).toHaveLength(2)
+        expect(StyleSheet.flatten(iconBoxes[0].props.style).height).toBe(36)
+        expect(StyleSheet.flatten(iconBoxes[0].props.style).borderRadius).toBe(10)
+
         act(() => {
             privacyRenderer.unmount()
             languageRenderer.unmount()
+            groupedRenderer.unmount()
         })
     })
 })

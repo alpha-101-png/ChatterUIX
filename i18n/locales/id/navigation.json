@@ -14,5 +14,7 @@
     "navigation.settings": "Pengaturan",
     "navigation.tts": "TTS",
     "navigation.dev_onboarding": "[DEV] Mulai ulang orientasi",
-    "navigation.dev_guides": "[DEV] Ulangi panduan antarmuka"
+    "navigation.dev_guides": "[DEV] Ulangi panduan antarmuka",
+    "navigation.sections.modelAndPrompt": "MODEL & PROMPT",
+    "navigation.sections.app": "APLIKASI"
 }

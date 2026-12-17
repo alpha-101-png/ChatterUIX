@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
 
 import TText from '@components/text/TText'
+import { GlassSurface } from '@components/views/GlassSurface'
 import { useChatBubbleStyle, useChatComposerStyles } from '@lib/hooks/useChatBubbleStyle'
 import { useBackgroundStore } from '@lib/state/BackgroundImage'
 import { Characters } from '@lib/state/characters'
@@ -47,11 +48,11 @@ const ChatAppearancePreview = ({
     characterBackground?: boolean
 }) => {
     const { t } = useTranslation()
-    const { color, spacing, borderRadius } = Theme.useTheme()
+    const { color, spacing } = Theme.useTheme()
     const chatFontFamily = useChatFontFamily()
     const bubbleStyle = useChatBubbleStyle()
     const userBubbleStyle = useChatBubbleStyle(true)
-    const { containerStyle, inputBackgroundColor, iconBackdropColor } = useChatComposerStyles()
+    const { transparent, inputBackgroundColor, iconBackdropColor } = useChatComposerStyles()
     const image = useBackgroundStore((state) => state.image)
     const characterName = Characters.useCharacterState((state) => state.card?.name)
     const characterImage = Characters.useCharacterState((state) => state.card?.background_image)
@@ -110,58 +111,71 @@ const ChatAppearancePreview = ({
                             </ChatFrame>
                         ))}
                         <View
-                            style={[
-                                {
+                            style={{
+                                flexDirection: 'row',
+                                alignItems: 'flex-end',
+                                columnGap: 10,
+                            }}>
+                            <GlassSurface
+                                transparent={transparent}
+                                borderRadius={26}
+                                containerStyle={{ flex: 1 }}
+                                style={{
                                     flexDirection: 'row',
                                     alignItems: 'center',
                                     columnGap: spacing.m,
-                                    padding: spacing.sm,
-                                    borderRadius: 16,
-                                },
-                                containerStyle,
-                            ]}>
-                            <AntDesign name="caret-up" size={24} color={color.text._400} />
-                            <AntDesign
-                                name="paper-clip"
-                                size={20}
-                                color={color.text._400}
-                                style={{
-                                    padding: 6,
-                                    backgroundColor: iconBackdropColor,
-                                    borderRadius: 16,
-                                }}
-                            />
-                            <View
-                                style={{
-                                    flex: 1,
-                                    borderWidth: 2,
-                                    borderColor: color.primary._300,
-                                    backgroundColor: inputBackgroundColor,
-                                    borderRadius: borderRadius.l,
-                                    padding: spacing.m,
+                                    paddingLeft: 10,
+                                    paddingRight: 14,
+                                    paddingVertical: 10,
                                 }}>
-                                <TText
-                                    color="700"
-                                    style={
-                                        chatFontFamily ? { fontFamily: chatFontFamily } : undefined
-                                    }>
-                                    {t('settings.appearance.previewInput')}
-                                </TText>
-                            </View>
-                            <View
-                                style={{
-                                    padding: spacing.s,
-                                    borderWidth: 2,
-                                    borderColor: color.primary._500,
-                                    backgroundColor: color.primary._500,
-                                    borderRadius: borderRadius.m,
-                                }}>
-                                <MaterialIcons
-                                    name="send"
-                                    size={24}
-                                    color={getContrastingColor(color.primary._500)}
+                                <AntDesign name="caret-up" size={20} color={color.text._400} />
+                                <AntDesign
+                                    name="paper-clip"
+                                    size={18}
+                                    color={color.text._400}
+                                    style={{
+                                        padding: 4,
+                                        backgroundColor: iconBackdropColor,
+                                        borderRadius: 16,
+                                    }}
                                 />
-                            </View>
+                                <View
+                                    style={{
+                                        flex: 1,
+                                        backgroundColor: inputBackgroundColor,
+                                        paddingVertical: 2,
+                                    }}>
+                                    <TText
+                                        color="500"
+                                        style={
+                                            chatFontFamily
+                                                ? { fontFamily: chatFontFamily }
+                                                : undefined
+                                        }>
+                                        {t('settings.appearance.previewInput')}
+                                    </TText>
+                                </View>
+                            </GlassSurface>
+                            <GlassSurface
+                                borderRadius={999}
+                                fillColor={color.primary._500}
+                                alpha={0.94}>
+                                <View
+                                    style={{
+                                        width: 46,
+                                        height: 46,
+                                        borderRadius: 999,
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        backgroundColor: color.primary._500,
+                                    }}>
+                                    <MaterialIcons
+                                        name="send"
+                                        size={20}
+                                        color={getContrastingColor(color.primary._500)}
+                                    />
+                                </View>
+                            </GlassSurface>
                         </View>
                     </View>
                 </View>

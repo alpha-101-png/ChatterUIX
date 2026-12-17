@@ -14,5 +14,7 @@
     "navigation.settings": "设置",
     "navigation.tts": "TTS",
     "navigation.dev_onboarding": "[DEV] 重新开始初始设置",
-    "navigation.dev_guides": "[DEV] 重播界面引导"
+    "navigation.dev_guides": "[DEV] 重播界面引导",
+    "navigation.sections.modelAndPrompt": "模型与提示词",
+    "navigation.sections.app": "应用"
 }

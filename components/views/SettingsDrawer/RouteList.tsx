@@ -92,6 +92,7 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
 const RouteList = () => {
     const { t } = useTranslation()
     const { color } = Theme.useTheme()
+    const styles = useStyles()
     const hairlineColor = getSurfaceHairlineColor(color)
     const [devMode] = useMMKVBoolean(AppSettings.DevMode)
     const { appMode } = useAppMode()
@@ -111,6 +112,9 @@ const RouteList = () => {
             showsVerticalScrollIndicator={false}
             contentContainerStyle={layoutStyles.scrollContent}>
             <View style={layoutStyles.sectionGroup}>
+                <Text style={styles.sectionHeader} numberOfLines={1}>
+                    {t('navigation.sections.modelAndPrompt', 'MODEL & PROMPT')}
+                </Text>
                 {primaryPaths.map((item, index) => (
                     <DrawerButton key={`${String(item.path)}:${item.name}`} item={item} index={index} />
                 ))}
@@ -119,6 +123,9 @@ const RouteList = () => {
             <View style={layoutStyles.bottomUtilitySection}>
                 <View style={[layoutStyles.divider, { backgroundColor: hairlineColor }]} />
                 <View style={layoutStyles.sectionGroup}>
+                    <Text style={styles.sectionHeader} numberOfLines={1}>
+                        {t('navigation.sections.app', 'APP')}
+                    </Text>
                     {visibleUtilities.map((item, index) => (
                         <DrawerButton
                             key={`${String(item.path)}:${item.name}`}
@@ -162,6 +169,17 @@ const layoutStyles = StyleSheet.create({
 const useStyles = () => {
     const { color, spacing, fontSize } = Theme.useTheme()
     return StyleSheet.create({
+        sectionHeader: {
+            paddingHorizontal: spacing.xl,
+            paddingTop: 6,
+            paddingBottom: 4,
+            fontSize: 11,
+            fontWeight: '600',
+            letterSpacing: 0.8,
+            textTransform: 'uppercase',
+            color: color.text._500,
+        },
+
         rowText: {
             fontSize: fontSize.l,
             fontWeight: '500',

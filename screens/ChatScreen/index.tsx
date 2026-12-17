@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
+import { useMMKVBoolean } from 'react-native-mmkv'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useShallow } from 'zustand/react/shallow'
@@ -12,11 +13,13 @@ import GuideHost from '@components/guides/GuideHost'
 import GuideTarget from '@components/guides/GuideTarget'
 import AvatarViewer from '@components/views/AvatarViewer'
 import Drawer from '@components/views/Drawer'
+import { FloatingBottomGradient } from '@components/views/GlassSurface'
 import HeaderButton from '@components/views/HeaderButton'
 import HeaderTitle from '@components/views/HeaderTitle'
 import { NoticeStack } from '@components/views/Notice'
 import OperationNotices from '@components/views/OperationNotices'
 import SettingsDrawer from '@components/views/SettingsDrawer'
+import { AppSettings } from '@lib/constants/appSettings'
 import { Characters } from '@lib/state/characters'
 import { Chats } from '@lib/state/chat'
 import { Logger } from '@lib/state/Logger'
@@ -43,9 +46,12 @@ const ChatScreen = () => {
     const userId = Characters.useUserStore(useShallow((state) => state.id))
 
     const { height } = useReanimatedKeyboardAnimation()
+    const [transparentChatUI] = useMMKVBoolean(AppSettings.TransparentChatUI)
     const animatedStyle = useAnimatedStyle(() => {
+        // Use max(insets.bottom, -height.value) so insets.bottom is applied when closed
+        // without double-counting the bottom inset when the keyboard is open.
         return {
-            paddingBottom: -height.value - insets.bottom,
+            paddingBottom: Math.max(insets.bottom, -height.value),
             flex: 1,
         }
     })
@@ -142,7 +148,6 @@ const ChatScreen = () => {
             <View
                 style={{
                     flex: 1,
-                    paddingBottom: insets.bottom + 4,
                     backgroundColor: 'transparent',
                 }}>
                 <Animated.View style={animatedStyle}>
@@ -159,6 +164,7 @@ const ChatScreen = () => {
                         {typeof chatId === 'number' && (
                             <ChatWindow chatId={chatId} scrollData={scrollData} />
                         )}
+                        <FloatingBottomGradient visible={!transparentChatUI} height={84} />
                         <ChatInput />
                         <AvatarViewer />
                         <ChatEditor />
