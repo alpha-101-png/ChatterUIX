@@ -96,7 +96,10 @@ const ContextUsage = ({
                             {t('contextAllocation.estimate')}
                         </TText>
                     )}
-                    <TText size={compact ? 12 : 14} numberOfLines={compact ? 1 : undefined}>
+                    <TText
+                        size={compact ? 12 : 14}
+                        numberOfLines={compact ? 1 : undefined}
+                        style={{ fontVariant: ['tabular-nums'] }}>
                         {t('contextAllocation.usage', {
                             used: allocation.used,
                             capacity: allocation.capacity,
@@ -142,7 +145,7 @@ const ContextUsage = ({
                                     }}>
                                     {t(`contextAllocation.${key}`)}
                                 </TText>
-                                <TText>{values[key]}</TText>
+                                <TText style={{ fontVariant: ['tabular-nums'] }}>{values[key]}</TText>
                             </View>
                             {key !== 'free' &&
                                 allocation.items[key]
@@ -158,7 +161,11 @@ const ContextUsage = ({
                                             <TText color="400">
                                                 {t(`contextAllocation.details.${item.key}`)}
                                             </TText>
-                                            <TText color="400">{item.tokens}</TText>
+                                            <TText
+                                                color="400"
+                                                style={{ fontVariant: ['tabular-nums'] }}>
+                                                {item.tokens}
+                                            </TText>
                                         </View>
                                     ))}
                         </View>

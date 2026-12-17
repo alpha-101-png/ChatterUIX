@@ -1,11 +1,12 @@
-import MaterialIcons from '@react-native-vector-icons/material-icons/static'
+import AntDesign from '@react-native-vector-icons/ant-design/static'
+import Octicons from '@react-native-vector-icons/octicons/static'
 import { randomUUID } from 'expo-crypto'
 import { Image } from 'expo-image'
 import { launchImageLibraryAsync, requestMediaLibraryPermissionsAsync } from 'expo-image-picker'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Keyboard, Pressable, TouchableOpacity, View } from 'react-native'
+import { Keyboard, Pressable, TextInput, TouchableOpacity, View } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import Animated, {
     BounceIn,
@@ -28,7 +29,6 @@ import ThemedSpinner from '@components/views/ThemedSpinner'
 import { XAxisOnlyTransition } from '@lib/animations/transitions'
 import { useSpringPress } from '@lib/animations/useSpringPress'
 import { useAudioAttachmentPicker } from '@lib/audio/useAudioAttachmentPicker'
-import { AnimatedTextInput } from '@lib/components/AnimatedComponents'
 import { AppSettings } from '@lib/constants/appSettings'
 import { useChatGenerating, useCanStartGeneration } from '@lib/engine/generation/hooks'
 import { abortGeneration } from '@lib/engine/generation/runtime'
@@ -40,7 +40,7 @@ import { Chats } from '@lib/state/chat'
 import { useChatControlLayoutState } from '@lib/state/components/ChatControls'
 import { useChatInputTextStore } from '@lib/state/components/ChatInput'
 import { Logger } from '@lib/state/Logger'
-import { getContrastingColor } from '@lib/theme/contrast'
+import { getContrastingColor, isLightTheme, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { useChatFontFamily } from '@lib/utils/chatFont'
 import { triggerLightImpactHaptic, triggerSelectionHaptic } from '@lib/utils/haptics'
@@ -57,13 +57,15 @@ const ChatInput = () => {
     const { t } = useTranslation()
     const inputRef = useUnfocusTextInput()
     const { available: activeProvider, mode } = useActiveProvider()
-    const { color, borderRadius, spacing } = Theme.useTheme()
+    const { color, borderRadius, spacing, fontSize } = Theme.useTheme()
+    const lightTheme = isLightTheme(color)
     const chatFontFamily = useChatFontFamily()
     const { transparent, containerStyle, inputBackgroundColor, iconBackdropColor } =
         useChatComposerStyles()
     const [sendOnEnter] = useMMKVBoolean(AppSettings.SendOnEnter)
     const [attachments, setAttachments] = useState<Attachment[]>([])
     const [hideOptions, setHideOptions] = useState(false)
+    const [isMultilineInput, setIsMultilineInput] = useState(false)
     const cameraSheetRef = useBottomSheetRef()
     const recordingSheetRef = useBottomSheetRef()
     const setHeight = useChatControlLayoutState((state) => state.setInputHeight)
@@ -88,6 +90,27 @@ const ChatInput = () => {
             clearSubmittedText: state.clearSubmittedText,
         }))
     )
+
+    const hasSendableContent = newMessage.trim().length > 0 || attachments.length > 0
+    const showAccentFill = isGenerating || (activeProvider && hasSendableContent)
+    const sendButtonTransparent = transparent && !showAccentFill
+    const sendFillColor = isGenerating
+        ? color.error._500
+        : activeProvider && hasSendableContent
+          ? color.primary._500
+          : undefined
+    const placeholderColor = transparent
+        ? withAlpha(color.text._100, lightTheme ? 0.58 : 0.68)
+        : withAlpha(color.text._100, lightTheme ? 0.45 : 0.5)
+    const sendIconColor = isGenerating
+        ? getContrastingColor(color.error._500)
+        : activeProvider && hasSendableContent
+          ? getContrastingColor(color.primary._500)
+          : activeProvider
+            ? transparent
+                ? withAlpha(color.text._100, lightTheme ? 0.65 : 0.72)
+                : color.text._300
+            : withAlpha(color.text._100, lightTheme ? 0.35 : 0.38)
 
     const abortResponse = async () => {
         triggerSelectionHaptic()
@@ -263,24 +286,25 @@ const ChatInput = () => {
                     flexDirection: 'row',
                     alignItems: 'flex-end',
                     columnGap: 10,
-                    backgroundColor: transparent ? 'transparent' : undefined,
+                    backgroundColor: 'transparent',
                 }}>
                 <GlassSurface
                     transparent={transparent}
-                    borderRadius={26}
-                    containerStyle={{ flex: 1 }}
+                    borderRadius={24}
+                    alpha={0.82}
+                    containerStyle={{ flex: 1, minWidth: 0 }}
                     style={{
                         flexDirection: 'row',
                         alignItems: 'flex-end',
                         paddingLeft: 8,
-                        paddingRight: 14,
+                        paddingRight: 12,
                         paddingVertical: 6,
                         columnGap: 4,
-                        minHeight: 52,
+                        minHeight: 48,
                     }}>
                     <Animated.View
                         layout={XAxisOnlyTransition}
-                        style={{ minHeight: 38, justifyContent: 'center' }}>
+                        style={{ minHeight: 36, justifyContent: 'center' }}>
                         {!hideOptions && (
                             <Animated.View
                                 entering={FadeIn}
@@ -294,12 +318,12 @@ const ChatInput = () => {
                                 <ContextMenu disabled={!activeProvider} placement="top">
                                     <ContextMenu.Trigger
                                         icon="paper-clip"
-                                        iconSize={19}
+                                        iconSize={18}
                                         iconStyle={{
                                             color: color.text._400,
                                             padding: 7,
                                             backgroundColor: iconBackdropColor,
-                                            borderRadius: 16,
+                                            borderRadius: 17,
                                             opacity: activeProvider ? 1 : 0.5,
                                         }}
                                     />
@@ -353,7 +377,7 @@ const ChatInput = () => {
                                         paddingHorizontal: 6,
                                         paddingVertical: 6,
                                         backgroundColor: iconBackdropColor,
-                                        borderRadius: 32,
+                                        borderRadius: 18,
                                     }}
                                     variant="tertiary"
                                     iconName="right"
@@ -362,26 +386,31 @@ const ChatInput = () => {
                             </Animated.View>
                         )}
                     </Animated.View>
-                    <AnimatedTextInput
-                        layout={XAxisOnlyTransition}
+                    <TextInput
                         ref={inputRef}
                         style={[
                             {
                                 color: color.text._100,
                                 backgroundColor: inputBackgroundColor,
                                 flex: 1,
-                                minHeight: 38,
-                                maxHeight: 160,
+                                minWidth: 0,
+                                minHeight: 36,
+                                maxHeight: 124,
+                                fontSize: fontSize.l,
+                                lineHeight: 22,
                                 paddingHorizontal: 6,
-                                paddingVertical: 8,
-                                textAlignVertical: 'center',
+                                paddingVertical: 7,
+                                textAlignVertical: isMultilineInput ? 'top' : 'center',
                             },
                             chatFontFamily ? { fontFamily: chatFontFamily } : undefined,
                         ]}
+                        onContentSizeChange={(e) => {
+                            const contentHeight = e.nativeEvent.contentSize.height
+                            setIsMultilineInput(contentHeight > 44)
+                        }}
                         onPress={() => {
                             setHideOptions(!!newMessage)
                         }}
-                        numberOfLines={8}
                         placeholder={
                             activeProvider
                                 ? t('chat.input.message')
@@ -390,10 +419,11 @@ const ChatInput = () => {
                                   : t('chat.input.noConnection')
                         }
                         editable={activeProvider}
-                        placeholderTextColor={color.text._500}
+                        placeholderTextColor={placeholderColor}
                         value={newMessage}
                         onChangeText={(text) => {
                             setHideOptions(!!text)
+                            if (!text) setIsMultilineInput(false)
                             setNewMessage(text)
                         }}
                         multiline
@@ -404,53 +434,33 @@ const ChatInput = () => {
                     />
                 </GlassSurface>
 
-                <Animated.View layout={XAxisOnlyTransition}>
+                <Animated.View style={{ alignSelf: 'flex-end' }}>
                     <Animated.View style={sendSpring.animatedStyle}>
                         <GlassSurface
-                            transparent={transparent && !activeProvider}
-                            borderRadius={999}
-                            fillColor={
-                                !activeProvider
-                                    ? undefined
-                                    : isGenerating
-                                      ? color.error._500
-                                      : color.primary._500
-                            }
-                            alpha={!activeProvider ? 0.8 : 0.94}>
+                            transparent={sendButtonTransparent}
+                            borderRadius={24}
+                            fillColor={sendFillColor}
+                            alpha={showAccentFill ? 0.94 : 0.82}>
                             <TouchableOpacity
                                 disabled={sendDisabled}
                                 onPressIn={sendSpring.onPressIn}
                                 onPressOut={sendSpring.onPressOut}
                                 style={{
-                                    width: 52,
-                                    height: 52,
-                                    borderRadius: 999,
+                                    width: 48,
+                                    height: 48,
+                                    borderRadius: 24,
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    backgroundColor: !activeProvider
-                                        ? 'transparent'
-                                        : isGenerating
-                                          ? color.error._500
-                                          : color.primary._500,
+                                    backgroundColor: showAccentFill ? sendFillColor : 'transparent',
+                                    opacity: !activeProvider && !isGenerating ? 0.6 : 1,
                                 }}
                                 onPress={isGenerating ? abortResponse : handleSend}>
                                 {isPreparingAudio && !isGenerating ? (
-                                    <ThemedSpinner
-                                        size={22}
-                                        color={getContrastingColor(color.primary._500)}
-                                    />
+                                    <ThemedSpinner size={20} color={sendIconColor} />
+                                ) : isGenerating ? (
+                                    <Octicons name="square" color={sendIconColor} size={16} />
                                 ) : (
-                                    <MaterialIcons
-                                        name={isGenerating ? 'stop' : 'send'}
-                                        color={
-                                            isGenerating
-                                                ? getContrastingColor(color.error._500)
-                                                : activeProvider
-                                                  ? getContrastingColor(color.primary._500)
-                                                  : color.text._500
-                                        }
-                                        size={22}
-                                    />
+                                    <AntDesign name="arrow-up" color={sendIconColor} size={20} />
                                 )}
                             </TouchableOpacity>
                         </GlassSurface>

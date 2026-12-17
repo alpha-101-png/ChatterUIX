@@ -106,7 +106,7 @@ export const getGlassSurfaceTokens = (
     const alpha = options?.alpha ?? 0.8
     const backgroundColor = baseSurface ? withAlpha(baseSurface, alpha) : 'transparent'
     const borderColor = baseInk
-        ? withAlpha(baseInk, light ? 0.1 : 0.12)
+        ? withAlpha(baseInk, light ? 0.1 : 0.14)
         : (color.neutral?._300 ?? 'transparent')
     const borderTopColor = baseInk
         ? withAlpha(baseInk, light ? 0.16 : 0.22)
@@ -155,7 +155,6 @@ export const getFloatingShadowStyle = (color: {
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: Math.min(shadow.opacity * 0.25, 0.22),
         shadowRadius: 12,
-        elevation: 6,
         boxShadow: [
             {
                 offsetX: 0,

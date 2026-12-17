@@ -1,7 +1,14 @@
 import { useFocusEffect } from 'expo-router'
 import React, { useCallback } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { measure, useAnimatedRef, useFrameCallback } from 'react-native-reanimated'
+import Animated, {
+    measure,
+    useAnimatedRef,
+    useAnimatedStyle,
+    useFrameCallback,
+    useSharedValue,
+    withTiming,
+} from 'react-native-reanimated'
 
 import IconButton from '@components/buttons/IconButton'
 import { ChatSwipe } from '@db/schema'
@@ -11,6 +18,7 @@ import { useLiveQueryAsync } from '@lib/hooks/liveQuery'
 import { Chats } from '@lib/state/chat'
 import { chatSwipeControlBounds } from '@lib/state/components/chatControlBounds'
 import { useChatControlLayoutState } from '@lib/state/components/ChatControls'
+import { getSurfaceHairlineColor, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
@@ -34,6 +42,16 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
     const ref = useAnimatedRef<View>()
     const entryId = swipe.entry_id
     const playerHeight = useChatControlLayoutState((state) => state.playerHeight)
+    const stripOpacity = useSharedValue(0.6)
+    const stripAnimatedStyle = useAnimatedStyle(() => ({
+        opacity: stripOpacity.value,
+    }))
+    const handleControlPressIn = () => {
+        stripOpacity.value = withTiming(1, { duration: 90 })
+    }
+    const handleControlPressOut = () => {
+        stripOpacity.value = withTiming(0.6, { duration: 180 })
+    }
     const visible = currentIndex !== -1 && !(isGreeting && swipeIdList.length === 1)
     const frame = useFrameCallback(() => {
         const bounds = measure(ref)
@@ -115,47 +133,57 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
 
     return (
         <View ref={ref} collapsable={false} style={styles.swipesItem}>
-            <IconButton
-                viewStyle={styles.swipeButton}
-                onPress={handleSwipeLeft}
-                disabled={disableSwipeLeft}
-                iconName="left"
-                iconSize={20}
-            />
-
-            {!isGreeting && (
+            <Animated.View style={[styles.swipesPill, stripAnimatedStyle]}>
                 <IconButton
-                    onPress={() => regenerateResponse(swipe)}
-                    onLongPress={() => regenerateResponse(swipe, false)}
-                    disabled={isGenerating}
                     viewStyle={styles.swipeButton}
-                    iconName="retweet"
-                    iconSize={20}
+                    onPressIn={handleControlPressIn}
+                    onPressOut={handleControlPressOut}
+                    onPress={handleSwipeLeft}
+                    disabled={disableSwipeLeft}
+                    iconName="left"
+                    iconSize={15}
                 />
-            )}
 
-            <Text style={styles.swipeText}>
-                {currentIndex + 1} / {swipeIdList.length}
-            </Text>
+                {!isGreeting && (
+                    <IconButton
+                        onPressIn={handleControlPressIn}
+                        onPressOut={handleControlPressOut}
+                        onPress={() => regenerateResponse(swipe)}
+                        onLongPress={() => regenerateResponse(swipe, false)}
+                        disabled={isGenerating}
+                        viewStyle={styles.swipeButton}
+                        iconName="retweet"
+                        iconSize={15}
+                    />
+                )}
 
-            {!isGreeting && (
+                <Text style={styles.swipeText}>
+                    {currentIndex + 1} / {swipeIdList.length}
+                </Text>
+
+                {!isGreeting && (
+                    <IconButton
+                        onPressIn={handleControlPressIn}
+                        onPressOut={handleControlPressOut}
+                        onPress={() => continueResponse(swipe)}
+                        disabled={isGenerating}
+                        viewStyle={styles.swipeButton}
+                        iconName="forward"
+                        iconSize={15}
+                    />
+                )}
+
                 <IconButton
-                    onPress={() => continueResponse(swipe)}
-                    disabled={isGenerating}
                     viewStyle={styles.swipeButton}
-                    iconName="forward"
-                    iconSize={20}
+                    onPressIn={handleControlPressIn}
+                    onPressOut={handleControlPressOut}
+                    onPress={() => handleSwipeRight('')}
+                    onLongPress={() => handleSwipeRight(swipe.swipe ?? '')}
+                    disabled={disableSwipeRight}
+                    iconName="right"
+                    iconSize={15}
                 />
-            )}
-
-            <IconButton
-                viewStyle={styles.swipeButton}
-                onPress={() => handleSwipeRight('')}
-                onLongPress={() => handleSwipeRight(swipe.swipe ?? '')}
-                disabled={disableSwipeRight}
-                iconName="right"
-                iconSize={20}
-            />
+            </Animated.View>
         </View>
     )
 }
@@ -163,26 +191,40 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
 export default ChatSwipes
 
 const useStyles = () => {
-    const { color, spacing } = Theme.useTheme()
+    const { color, fontSize, spacing } = Theme.useTheme()
+    const hairlineColor = getSurfaceHairlineColor(color)
     return StyleSheet.create({
         swipesItem: {
-            flexDirection: 'row',
-            justifyContent: 'space-evenly',
-            flex: 1,
-            marginTop: spacing.sm,
+            alignSelf: 'flex-start',
+            marginTop: spacing.s,
             zIndex: 32,
         },
 
+        swipesPill: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            columnGap: 2,
+            paddingHorizontal: 4,
+            paddingVertical: 2,
+            borderRadius: 999,
+            backgroundColor: withAlpha(color.neutral._200, 0.55),
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: hairlineColor,
+        },
+
         swipeText: {
-            color: color.text._200,
-            paddingVertical: spacing.sm,
+            color: color.text._300,
+            fontSize: fontSize.s,
+            fontVariant: ['tabular-nums'],
+            paddingVertical: spacing.xs,
             paddingHorizontal: spacing.m,
         },
 
         swipeButton: {
             alignItems: 'center',
-            flex: 1,
-            paddingVertical: spacing.sm,
+            justifyContent: 'center',
+            paddingVertical: spacing.s,
+            paddingHorizontal: spacing.m,
         },
     })
 }

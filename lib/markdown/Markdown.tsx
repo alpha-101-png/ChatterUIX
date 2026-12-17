@@ -9,6 +9,7 @@ import { MarkdownIt, renderRules as defaultRenderRules } from 'react-native-mark
 import IconButton from '@components/buttons/IconButton'
 import { ChatStyle } from '@lib/state/ChatStyle'
 import { Logger } from '@lib/state/Logger'
+import { withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { useChatFontFamily } from '@lib/utils/chatFont'
 
@@ -383,6 +384,15 @@ export namespace MarkdownStyle {
 
         return useMemo(() => {
             const textFont = fontFamily ? { fontFamily } : {}
+            const bodyFontSize = getModifiedFontSize(14)
+            const bodyLineHeight = Math.round(bodyFontSize * 1.5)
+            const getHeadingMetrics = (size: number) => {
+                const headingFontSize = getModifiedFontSize(size)
+                return {
+                    fontSize: headingFontSize,
+                    lineHeight: Math.round(headingFontSize * 1.3),
+                }
+            }
             return StyleSheet.create({
                 double_quote: { color: color.chat.markdown.quote, ...textFont },
                 // The main container
@@ -396,37 +406,45 @@ export namespace MarkdownStyle {
                 // Headings
                 heading1: {
                     flexDirection: 'row',
-                    fontSize: getModifiedFontSize(32),
+                    ...getHeadingMetrics(32),
                     fontWeight: getModifiedFontWeight(500),
+                    marginTop: spacing.m,
+                    marginBottom: spacing.s,
                     ...textFont,
                 },
                 heading2: {
                     flexDirection: 'row',
-                    fontSize: getModifiedFontSize(24),
+                    ...getHeadingMetrics(24),
                     fontWeight: getModifiedFontWeight(500),
+                    marginTop: spacing.m,
+                    marginBottom: spacing.s,
                     ...textFont,
                 },
                 heading3: {
                     flexDirection: 'row',
-                    fontSize: getModifiedFontSize(18),
+                    ...getHeadingMetrics(18),
                     fontWeight: getModifiedFontWeight(500),
+                    marginTop: spacing.sm,
+                    marginBottom: spacing.s,
                     ...textFont,
                 },
                 heading4: {
                     flexDirection: 'row',
-                    fontSize: getModifiedFontSize(16),
+                    ...getHeadingMetrics(16),
                     fontWeight: getModifiedFontWeight(500),
+                    marginTop: spacing.sm,
+                    marginBottom: spacing.s,
                     ...textFont,
                 },
                 heading5: {
                     flexDirection: 'row',
-                    fontSize: getModifiedFontSize(13),
+                    ...getHeadingMetrics(13),
                     fontWeight: getModifiedFontWeight(500),
                     ...textFont,
                 },
                 heading6: {
                     flexDirection: 'row',
-                    fontSize: getModifiedFontSize(11),
+                    ...getHeadingMetrics(11),
                     fontWeight: getModifiedFontWeight(500),
                     ...textFont,
                 },
@@ -445,7 +463,7 @@ export namespace MarkdownStyle {
                 },
                 em: {
                     fontStyle: 'italic',
-                    color: color.chat.markdown.emphasis,
+                    color: withAlpha(color.chat.markdown.emphasis, 0.9),
                     ...textFont,
                 },
                 s: {
@@ -460,8 +478,11 @@ export namespace MarkdownStyle {
                     borderColor: color.chat.markdown.blockquote.border,
                     borderLeftWidth: 4,
                     marginLeft: spacing.sm,
+                    marginVertical: spacing.s,
                     paddingHorizontal: spacing.sm,
+                    paddingVertical: spacing.s,
                     color: color.chat.markdown.blockquote.text,
+                    lineHeight: bodyLineHeight,
                     ...textFont,
                 },
 
@@ -622,6 +643,7 @@ export namespace MarkdownStyle {
                 textgroup: {
                     fontWeight: getModifiedFontWeight(400),
                     width: '100%',
+                    lineHeight: bodyLineHeight,
                     ...textFont,
                 },
                 latex_inline: {
@@ -637,8 +659,10 @@ export namespace MarkdownStyle {
                 paragraph: {
                     flexWrap: 'wrap',
                     textAlign: 'auto',
-                    marginVertical: spacing.sm,
-                    fontSize: getModifiedFontSize(14),
+                    marginTop: spacing.s,
+                    marginBottom: spacing.sm,
+                    fontSize: bodyFontSize,
+                    lineHeight: bodyLineHeight,
                     ...textFont,
                 },
 

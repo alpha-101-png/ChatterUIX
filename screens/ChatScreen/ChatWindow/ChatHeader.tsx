@@ -8,7 +8,7 @@ const ChatHeader = () => {
     return (
         <View
             style={{
-                paddingTop: chatInputHeight + 14,
+                paddingTop: chatInputHeight + 16,
             }}
         />
     )

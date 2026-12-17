@@ -1,5 +1,4 @@
 import AntDesign from '@react-native-vector-icons/ant-design/static'
-import MaterialIcons from '@react-native-vector-icons/material-icons/static'
 import { ImageBackground } from 'expo-image'
 import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
@@ -10,7 +9,7 @@ import { useChatBubbleStyle, useChatComposerStyles } from '@lib/hooks/useChatBub
 import { useBackgroundStore } from '@lib/state/BackgroundImage'
 import { Characters } from '@lib/state/characters'
 import type { ChatMessage } from '@lib/state/chat'
-import { getContrastingColor } from '@lib/theme/contrast'
+import { isLightTheme, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { useChatFontFamily } from '@lib/utils/chatFont'
 import { AppDirectory } from '@lib/utils/File'
@@ -49,6 +48,7 @@ const ChatAppearancePreview = ({
 }) => {
     const { t } = useTranslation()
     const { color, spacing } = Theme.useTheme()
+    const lightTheme = isLightTheme(color)
     const chatFontFamily = useChatFontFamily()
     const bubbleStyle = useChatBubbleStyle()
     const userBubbleStyle = useChatBubbleStyle(true)
@@ -118,17 +118,19 @@ const ChatAppearancePreview = ({
                             }}>
                             <GlassSurface
                                 transparent={transparent}
-                                borderRadius={26}
-                                containerStyle={{ flex: 1 }}
+                                borderRadius={24}
+                                alpha={0.82}
+                                containerStyle={{ flex: 1, minWidth: 0 }}
                                 style={{
                                     flexDirection: 'row',
                                     alignItems: 'center',
                                     columnGap: spacing.m,
                                     paddingLeft: 10,
-                                    paddingRight: 14,
+                                    paddingRight: 12,
                                     paddingVertical: 10,
+                                    minHeight: 48,
                                 }}>
-                                <AntDesign name="caret-up" size={20} color={color.text._400} />
+                                <AntDesign name="up" size={18} color={color.text._400} />
                                 <AntDesign
                                     name="paper-clip"
                                     size={18}
@@ -142,37 +144,56 @@ const ChatAppearancePreview = ({
                                 <View
                                     style={{
                                         flex: 1,
+                                        minWidth: 0,
                                         backgroundColor: inputBackgroundColor,
                                         paddingVertical: 2,
                                     }}>
                                     <TText
-                                        color="500"
-                                        style={
+                                        style={[
+                                            {
+                                                color: transparent
+                                                    ? withAlpha(
+                                                          color.text._100,
+                                                          lightTheme ? 0.58 : 0.68
+                                                      )
+                                                    : withAlpha(
+                                                          color.text._100,
+                                                          lightTheme ? 0.45 : 0.5
+                                                      ),
+                                            },
                                             chatFontFamily
                                                 ? { fontFamily: chatFontFamily }
-                                                : undefined
-                                        }>
+                                                : undefined,
+                                        ]}>
                                         {t('settings.appearance.previewInput')}
                                     </TText>
                                 </View>
                             </GlassSurface>
                             <GlassSurface
-                                borderRadius={999}
-                                fillColor={color.primary._500}
-                                alpha={0.94}>
+                                transparent={transparent}
+                                borderRadius={24}
+                                alpha={0.82}
+                                containerStyle={{ alignSelf: 'flex-end' }}>
                                 <View
                                     style={{
-                                        width: 46,
-                                        height: 46,
-                                        borderRadius: 999,
+                                        width: 48,
+                                        height: 48,
+                                        borderRadius: 24,
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        backgroundColor: color.primary._500,
+                                        backgroundColor: 'transparent',
                                     }}>
-                                    <MaterialIcons
-                                        name="send"
+                                    <AntDesign
+                                        name="arrow-up"
                                         size={20}
-                                        color={getContrastingColor(color.primary._500)}
+                                        color={
+                                            transparent
+                                                ? withAlpha(
+                                                      color.text._100,
+                                                      lightTheme ? 0.65 : 0.72
+                                                  )
+                                                : color.text._300
+                                        }
                                     />
                                 </View>
                             </GlassSurface>

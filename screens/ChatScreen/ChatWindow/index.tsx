@@ -1,6 +1,7 @@
 import { ImageBackground } from 'expo-image'
+import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
-import { FlatList, type FlatListProps } from 'react-native'
+import { FlatList, type FlatListProps, StyleSheet } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -14,6 +15,8 @@ import { useAppMode } from '@lib/state/AppMode'
 import { useBackgroundStore } from '@lib/state/BackgroundImage'
 import { Characters } from '@lib/state/characters'
 import { Chats, ScrollData } from '@lib/state/chat'
+import { withAlpha } from '@lib/theme/contrast'
+import { Theme } from '@lib/theme/ThemeManager'
 import { AppDirectory } from '@lib/utils/File'
 
 import { ChatActionAnchorProvider } from './ChatActionAnchor'
@@ -53,6 +56,7 @@ type ChatWindowProps = {
 
 const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
     const backgroundImage = Characters.useCharacterState((state) => state.card?.background_image)
+    const { color } = Theme.useTheme()
 
     const { appMode } = useAppMode()
     const [saveScroll] = useMMKVBoolean(AppSettings.SaveScrollPosition)
@@ -138,6 +142,10 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
     }, 200)
 
     const image = useBackgroundStore((state) => state.image)
+    const hasCustomWallpaper = Boolean(backgroundImage || image)
+    const ambientTop = withAlpha(color.primary._500, 0.14)
+    const ambientMid = withAlpha(color.primary._500, 0.05)
+    const ambientClear = withAlpha(color.primary._500, 0)
 
     useEffect(() => {
         if (
@@ -171,6 +179,16 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
                           ? AppDirectory.Assets + image
                           : '',
                 }}>
+                {!hasCustomWallpaper && (
+                    <LinearGradient
+                        pointerEvents="none"
+                        colors={[ambientTop, ambientMid, ambientClear]}
+                        locations={[0, 0.5, 1]}
+                        start={{ x: 0.5, y: 0 }}
+                        end={{ x: 0.5, y: 1 }}
+                        style={styles.ambientGlow}
+                    />
+                )}
                 {showModelname && appMode === 'local' && (
                     <HeaderTitle
                         headerTitle={() => !showSettings && !showChat && <ChatModelName />}
@@ -252,3 +270,14 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
 }
 
 export default ChatWindow
+
+const styles = StyleSheet.create({
+    ambientGlow: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 180,
+        zIndex: 0,
+    },
+})

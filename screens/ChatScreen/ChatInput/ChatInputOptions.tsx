@@ -39,9 +39,9 @@ const ChatOptions: React.FC<ChatOptionsProps> = ({ disabled }) => {
             <GuideTarget id="chat.options">
                 <ContextMenu.Trigger>
                     <AntDesign
-                        name="caret-up"
+                        name="up"
                         style={[styles.optionsButton, { opacity: disabled ? 0.5 : 1 }]}
-                        size={24}
+                        size={18}
                     />
                 </ContextMenu.Trigger>
             </GuideTarget>
@@ -112,7 +112,7 @@ const useStyles = () => {
             color: color.text._400,
             padding: 7,
             backgroundColor: iconBackdropColor,
-            borderRadius: 16,
+            borderRadius: 17,
         },
     })
 }

@@ -106,9 +106,10 @@ const ChatFrame: React.FC<ChatFrameProps> = ({ children, index, isGenerating, is
         <View style={{ flexDirection: rowDir, marginHorizontal: spacing.m }}>
             <View
                 style={{
+                    width: 56,
                     alignItems: 'center',
                 }}>
-                <View style={{ rowGap: spacing.m, alignItems: 'center' }}>
+                <View style={{ rowGap: spacing.s, alignItems: 'center' }}>
                     <TouchableOpacity onPress={() => setShowViewer(true, entry.is_user)}>
                         <Avatar
                             style={{
@@ -123,11 +124,23 @@ const ChatFrame: React.FC<ChatFrameProps> = ({ children, index, isGenerating, is
                         />
                     </TouchableOpacity>
 
-                    <Text style={{ color: color.chat.metadata }}>
+                    <Text
+                        style={{
+                            color: color.chat.metadata,
+                            fontSize: 11,
+                            opacity: 0.78,
+                            fontVariant: ['tabular-nums'],
+                        }}>
                         {t('chat.frame.entryNumber', { index })}
                     </Text>
                     {deltaTime !== undefined && !entry.is_user && index !== 0 && (
-                        <Text style={{ color: color.chat.metadata }}>
+                        <Text
+                            style={{
+                                color: color.chat.metadata,
+                                fontSize: 11,
+                                opacity: 0.78,
+                                fontVariant: ['tabular-nums'],
+                            }}>
                             {t('chat.frame.seconds', { seconds: deltaTime })}
                         </Text>
                     )}

@@ -1,5 +1,6 @@
+import AntDesign from '@react-native-vector-icons/ant-design/static'
 import { useTranslation } from 'react-i18next'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -16,6 +17,7 @@ import HeaderButton from '@components/views/HeaderButton'
 import HeaderTitle from '@components/views/HeaderTitle'
 import InputSheet from '@components/views/InputSheet'
 import {
+    defaultSamplerConfig,
     isSamplerEnabled,
     SamplerConfigData,
     SamplerID,
@@ -27,15 +29,23 @@ import { useActiveConnection } from '@lib/hooks/ActiveConnection'
 import { useAppMode } from '@lib/state/AppMode'
 import { Logger } from '@lib/state/Logger'
 import { useSamplers } from '@lib/state/samplerStore'
+import {
+    getCardCatchlightStyle,
+    getSurfaceHairlineColor,
+    isLightTheme,
+    withAlpha,
+} from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { saveStringToDownload } from '@lib/utils/File'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 import SamplerRow from './SamplerRow'
 
 const SamplerManagerScreen = () => {
     const { t } = useTranslation()
     const styles = useStyles()
-    const { spacing } = Theme.useTheme()
+    const { color } = Theme.useTheme()
+    const lightTheme = isLightTheme(color)
     const { appMode } = useAppMode()
     const newSamplerInputRef = useBottomSheetRef()
 
@@ -63,6 +73,28 @@ const SamplerManagerScreen = () => {
             'utf8'
         ).then(() => {
             Logger.infoToast(t('sampler.toast.exportok'))
+        })
+    }
+
+    const handleResetSampler = () => {
+        Alert.alert({
+            title: t('sampler.reset.title'),
+            description: t('sampler.reset.description', { name: currentConfig.name }),
+            buttons: [
+                { label: t('common.actions.cancel') },
+                {
+                    label: t('common.actions.reset'),
+                    type: 'warning',
+                    onPress: () => {
+                        triggerSelectionHaptic()
+                        updateCurrentConfig({
+                            ...currentConfig,
+                            data: { ...defaultSamplerConfig },
+                        })
+                        Logger.infoToast(t('sampler.reset.toast', { name: currentConfig.name }))
+                    },
+                },
+            ],
         })
     }
 
@@ -175,24 +207,92 @@ const SamplerManagerScreen = () => {
             <HeaderTitle title={t('sampler.title')} />
             <HeaderButton headerRight={headerRight} />
 
-            <DropdownSheet
-                keyExtractor={(item) => item.id}
-                containerStyle={{ marginHorizontal: spacing.xl, paddingVertical: spacing.m }}
-                selected={currentConfig}
-                data={configList}
-                onChangeValue={(item) => {
-                    if (item.id === currentConfig.id) return
-                    changeConfig(item.id)
-                }}
-                labelExtractor={(item) => item.name}
-            />
+            <View style={styles.presetBar}>
+                <DropdownSheet
+                    keyExtractor={(item) => item.id}
+                    containerStyle={styles.presetDropdown}
+                    style={[
+                        styles.presetTrigger,
+                        {
+                            backgroundColor: withAlpha(
+                                color.neutral._300,
+                                lightTheme ? 0.72 : 0.65
+                            ),
+                        },
+                    ]}
+                    selected={currentConfig}
+                    data={configList}
+                    onChangeValue={(item) => {
+                        if (item.id === currentConfig.id) return
+                        triggerSelectionHaptic()
+                        changeConfig(item.id)
+                    }}
+                    labelExtractor={(item) => item.name}
+                />
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('common.actions.save')}
+                    onPress={() => {
+                        triggerSelectionHaptic()
+                        newSamplerInputRef.current?.open()
+                    }}
+                    style={({ pressed }) => [
+                        styles.presetActionButton,
+                        {
+                            backgroundColor: withAlpha(
+                                color.primary._500,
+                                lightTheme ? 0.14 : 0.22
+                            ),
+                            borderColor: withAlpha(color.primary._500, 0.38),
+                            opacity: pressed ? 0.7 : 1,
+                        },
+                    ]}>
+                    <AntDesign
+                        name="save"
+                        size={15}
+                        color={color.primary._700 ?? color.primary._500}
+                    />
+                    <Text
+                        style={[
+                            styles.presetActionText,
+                            { color: color.primary._700 ?? color.primary._500 },
+                        ]}>
+                        {t('common.actions.save')}
+                    </Text>
+                </Pressable>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('common.actions.reset')}
+                    onPress={() => {
+                        triggerSelectionHaptic()
+                        handleResetSampler()
+                    }}
+                    style={({ pressed }) => [
+                        styles.presetActionButton,
+                        {
+                            backgroundColor: withAlpha(
+                                color.neutral._300,
+                                lightTheme ? 0.72 : 0.65
+                            ),
+                            borderColor: getSurfaceHairlineColor(color),
+                            opacity: pressed ? 0.7 : 1,
+                        },
+                    ]}>
+                    <AntDesign name="reload" size={14} color={color.text._200} />
+                    <Text style={[styles.presetActionText, { color: color.text._200 }]}>
+                        {t('common.actions.reset')}
+                    </Text>
+                </Pressable>
+            </View>
 
             {samplerList.length !== 0 && currentConfig && (
                 <KeyboardAwareScrollView contentContainerStyle={styles.scrollContainer}>
                     {samplerList.some((item) => item.samplerID === SamplerID.GENERATED_LENGTH) && (
-                        <ContextUsage
-                            generatedLength={currentConfig.data[SamplerID.GENERATED_LENGTH]}
-                        />
+                        <View style={styles.contextCard}>
+                            <ContextUsage
+                                generatedLength={currentConfig.data[SamplerID.GENERATED_LENGTH]}
+                            />
+                        </View>
                     )}
                     {samplerList.map((item) => {
                         const samplerItem = Samplers?.[item.samplerID]
@@ -354,12 +454,61 @@ const SamplerManagerScreen = () => {
 export default SamplerManagerScreen
 
 const useStyles = () => {
-    const { color, spacing } = Theme.useTheme()
+    const { color, fontSize, spacing } = Theme.useTheme()
+    const catchlight = getCardCatchlightStyle(color)
+    const cardBackground = color.neutral._200 ?? color.neutral._300
     return StyleSheet.create({
+        presetBar: {
+            marginHorizontal: spacing.xl,
+            marginTop: spacing.m,
+            marginBottom: spacing.s,
+            padding: spacing.m,
+            borderRadius: 14,
+            backgroundColor: cardBackground,
+            flexDirection: 'row',
+            alignItems: 'center',
+            columnGap: spacing.m,
+            ...catchlight,
+        },
+
+        presetDropdown: {
+            flex: 1,
+            minWidth: 0,
+        },
+
+        presetTrigger: {
+            borderRadius: 10,
+            paddingHorizontal: spacing.l,
+            paddingVertical: 9,
+        },
+
+        presetActionButton: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            columnGap: 5,
+            borderRadius: 10,
+            borderWidth: StyleSheet.hairlineWidth,
+            paddingHorizontal: 10,
+            paddingVertical: 9,
+        },
+
+        presetActionText: {
+            fontSize: fontSize.s,
+            fontWeight: '600',
+        },
+
+        contextCard: {
+            backgroundColor: cardBackground,
+            borderRadius: 14,
+            padding: spacing.s,
+            ...catchlight,
+        },
+
         scrollContainer: {
             paddingHorizontal: spacing.xl,
-            paddingVertical: spacing.xl2,
-            rowGap: spacing.xl,
+            paddingTop: spacing.m,
+            paddingBottom: spacing.xl2,
+            rowGap: spacing.l,
         },
 
         dropdownContainer: {

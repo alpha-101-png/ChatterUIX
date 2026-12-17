@@ -44,7 +44,7 @@ export const GlassSurface = ({
             <View
                 {...rest}
                 style={[
-                    { borderRadius, overflow: 'hidden' },
+                    { borderRadius, overflow: 'hidden', alignSelf: 'stretch', minWidth: 0 },
                     transparent
                         ? TRANSPARENT_SURFACE_STYLE
                         : {
@@ -89,8 +89,8 @@ export const FloatingBottomGradient = ({
     if (!visible) return null
 
     const topClear = withAlpha(color.neutral._100, 0)
-    const midTint = withAlpha(color.neutral._100, 0.56)
-    const bottomSolid = withAlpha(color.neutral._100, 0.92)
+    const midTint = withAlpha(color.neutral._100, 0.34)
+    const bottomSolid = withAlpha(color.neutral._100, 0.62)
 
     return (
         <View pointerEvents="none" style={[styles.bottomGradientContainer, { height }, style]}>

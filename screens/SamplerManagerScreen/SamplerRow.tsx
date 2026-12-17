@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet, Switch, Text, View } from 'react-native'
 
+import { getCardCatchlightStyle } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { triggerLightImpactHaptic } from '@lib/utils/haptics'
 
@@ -90,9 +91,15 @@ export default SamplerRow
 
 const useStyles = () => {
     const { color, fontSize, spacing } = Theme.useTheme()
+    const catchlight = getCardCatchlightStyle(color)
+    const cardBackground = color.neutral._200 ?? color.neutral._300
     return StyleSheet.create({
         container: {
-            rowGap: spacing.s,
+            rowGap: spacing.m,
+            backgroundColor: cardBackground,
+            borderRadius: 14,
+            padding: spacing.l,
+            ...catchlight,
         },
 
         header: {
@@ -114,6 +121,7 @@ const useStyles = () => {
         label: {
             color: color.text._100,
             fontSize: fontSize.m,
+            fontWeight: '600',
         },
 
         labelDisabled: {
@@ -123,6 +131,7 @@ const useStyles = () => {
         description: {
             color: color.text._400,
             fontSize: fontSize.s,
+            lineHeight: 17,
         },
 
         compactSwitch: {

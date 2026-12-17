@@ -21,6 +21,9 @@ const mockMMKVState = new Map<string, boolean>()
 const mockSetMMKV = jest.fn((key: string, value: boolean) => {
     mockMMKVState.set(key, value)
 })
+let mockComposerText = ''
+let mockActiveProviderAvailable = true
+let mockIsGenerating = false
 
 jest.mock('react-native-mmkv', () => ({
     useMMKVBoolean: (key: string) => [
@@ -190,7 +193,7 @@ jest.mock('../lib/hooks/TextFilter', () => ({
 }))
 
 jest.mock('../lib/hooks/ActiveProvider', () => ({
-    useActiveProvider: () => ({ available: true, mode: 'remote' }),
+    useActiveProvider: () => ({ available: mockActiveProviderAvailable, mode: 'remote' }),
 }))
 
 jest.mock('../lib/hooks/UnfocusTextInput', () => ({
@@ -202,7 +205,7 @@ jest.mock('../lib/audio/useAudioAttachmentPicker', () => ({
 }))
 
 jest.mock('../lib/engine/generation/hooks', () => ({
-    useChatGenerating: () => false,
+    useChatGenerating: () => mockIsGenerating,
     useCanStartGeneration: () => true,
     useSwipeGeneration: () => undefined,
 }))
@@ -268,13 +271,15 @@ jest.mock('../lib/state/components/ChatInput', () => ({
     useChatInputTextStore: (
         selector: (s: {
             text: string
-            setText: () => void
+            setText: (next: string) => void
             clearSubmittedText: () => void
         }) => unknown
     ) =>
         selector({
-            text: '',
-            setText: jest.fn(),
+            text: mockComposerText,
+            setText: (next: string) => {
+                mockComposerText = next
+            },
             clearSubmittedText: jest.fn(),
         }),
 }))
@@ -481,6 +486,9 @@ const createEntry = (isUser: boolean): ChatMessage => ({
 beforeEach(() => {
     mockMMKVState.clear()
     mockSetMMKV.mockClear()
+    mockComposerText = ''
+    mockActiveProviderAvailable = true
+    mockIsGenerating = false
 })
 
 test('TransparentChatUI defaults to false, uses settings-* prefix, and exports in preferences', () => {
@@ -674,7 +682,57 @@ test('ChatBubble, wide ChatFrame, ChatReasoning, and Markdown body become transp
     })
 })
 
-test('ChatInput, ChatInputOptions, and ChatAppearancePreview become transparent when TransparentChatUI is true', async () => {
+test('ChatInput, ChatInputOptions, and ChatAppearancePreview become transparent when TransparentChatUI is true and style empty vs filled send button', async () => {
+    // When TransparentChatUI is false, pill renders frosted glass with non-collapsing flex and frosted empty send button.
+    mockMMKVState.set(AppSettings.TransparentChatUI, false)
+    let frostedRenderer: ReturnType<typeof create>
+    await act(async () => {
+        frostedRenderer = create(<ChatInput />)
+    })
+    const frostedInput = frostedRenderer!.root.findByType(TextInput)
+    expect(StyleSheet.flatten(frostedInput.props.style)).toMatchObject({
+        flex: 1,
+        minWidth: 0,
+    })
+    const frostedPillView = frostedRenderer!.root
+        .findAllByType('View')
+        .find((node: any) => {
+            const flat = StyleSheet.flatten(node.props.style)
+            return flat?.minHeight === 48 && flat?.overflow === 'hidden'
+        })
+    expect(frostedPillView).toBeDefined()
+    expect(StyleSheet.flatten(frostedPillView!.props.style)).toMatchObject({
+        backgroundColor: 'rgba(34, 34, 34, 0.82)',
+        borderWidth: 1,
+        borderRadius: 24,
+        minWidth: 0,
+    })
+    const frostedEmptySendIcon = frostedRenderer!.root.findByProps({ name: 'arrow-up' })
+    let frostedSendButton = frostedEmptySendIcon.parent
+    while (frostedSendButton && typeof frostedSendButton.props.onPress !== 'function') {
+        frostedSendButton = frostedSendButton.parent
+    }
+    expect(StyleSheet.flatten(frostedSendButton!.props.style)).toMatchObject({
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: 'transparent',
+    })
+    // GlassSurface inner shell holds the frosted background for empty state
+    const frostedShells = frostedRenderer!.root.findAllByType('View').filter((node: any) => {
+        const flat = StyleSheet.flatten(node.props.style)
+        return flat?.borderRadius === 24 && flat?.overflow === 'hidden'
+    })
+    expect(frostedShells).toHaveLength(2)
+    expect(
+        frostedShells.every(
+            (node: any) =>
+                StyleSheet.flatten(node.props.style)?.backgroundColor === 'rgba(34, 34, 34, 0.82)'
+        )
+    ).toBe(true)
+    await act(async () => frostedRenderer!.unmount())
+
+    // When TransparentChatUI is true, pill and empty send button stay 100% transparent without collapsing.
     mockMMKVState.set(AppSettings.TransparentChatUI, true)
     let inputRenderer: ReturnType<typeof create>
     await act(async () => {
@@ -692,6 +750,8 @@ test('ChatInput, ChatInputOptions, and ChatAppearancePreview become transparent 
 
     const textInput = inputRenderer!.root.findByType(TextInput)
     expect(StyleSheet.flatten(textInput.props.style).backgroundColor).toBe('transparent')
+    expect(StyleSheet.flatten(textInput.props.style).minWidth).toBe(0)
+    expect(StyleSheet.flatten(textInput.props.style).flex).toBe(1)
     expect(textInput.props.placeholder).toBe('chat.input.message')
     expect(textInput.props.editable).toBe(true)
 
@@ -705,25 +765,71 @@ test('ChatInput, ChatInputOptions, and ChatAppearancePreview become transparent 
         .find((node: any) => node.props.icon === 'paper-clip')!
     expect(StyleSheet.flatten(paperclipTrigger.props.iconStyle).backgroundColor).toBe('transparent')
 
-    const optionsIcon = inputRenderer!.root.findByProps({ name: 'caret-up' })
+    const optionsIcon = inputRenderer!.root.findByProps({ name: 'up' })
     expect(StyleSheet.flatten(optionsIcon.props.style).backgroundColor).toBe('transparent')
 
-    // Send button remains visible and tappable.
-    const sendIcon = inputRenderer!.root.findByProps({ name: 'send' })
+    // Send button is transparent when empty + transparentChatUI ON, yet remains tappable.
+    const sendIcon = inputRenderer!.root.findByProps({ name: 'arrow-up' })
     let sendButton = sendIcon.parent
     while (sendButton && typeof sendButton.props.onPress !== 'function') {
         sendButton = sendButton.parent
     }
     expect(sendButton).toBeDefined()
     expect(sendButton!.props.disabled).toBe(false)
-    expect(StyleSheet.flatten(sendButton!.props.style).backgroundColor).toBe('#5566ff')
+    expect(StyleSheet.flatten(sendButton!.props.style).backgroundColor).toBe('transparent')
+    const transparentGlassShells = inputRenderer!.root
+        .findAllByType('View')
+        .filter((node: any) => {
+            const flat = StyleSheet.flatten(node.props.style)
+            return flat?.borderRadius === 24 && flat?.overflow === 'hidden'
+        })
+    expect(transparentGlassShells).toHaveLength(2)
+    expect(
+        transparentGlassShells.every(
+            (node: any) => StyleSheet.flatten(node.props.style)?.backgroundColor === 'transparent'
+        )
+    ).toBe(true)
 
-    // Collapsed right-arrow button when typing also uses transparent backdrop.
+    // Typing text switches Send button to active accent color and shows collapsed right-arrow button.
     await act(async () => {
         textInput.props.onChangeText('Hello')
+        inputRenderer!.update(<ChatInput />)
     })
     const rightArrowButton = inputRenderer!.root.findByProps({ iconName: 'right' })
     expect(StyleSheet.flatten(rightArrowButton.props.viewStyle).backgroundColor).toBe('transparent')
+    const activeSendIcon = inputRenderer!.root.findByProps({ name: 'arrow-up' })
+    let activeSendButton = activeSendIcon.parent
+    while (activeSendButton && typeof activeSendButton.props.onPress !== 'function') {
+        activeSendButton = activeSendButton.parent
+    }
+    expect(StyleSheet.flatten(activeSendButton!.props.style).backgroundColor).toBe('#5566ff')
+
+    // Generating state shows crisp square stop icon on error accent fill.
+    mockIsGenerating = true
+    await act(async () => {
+        inputRenderer!.update(<ChatInput />)
+    })
+    const stopIcon = inputRenderer!.root.findByProps({ name: 'square' })
+    let stopButton = stopIcon.parent
+    while (stopButton && typeof stopButton.props.onPress !== 'function') {
+        stopButton = stopButton.parent
+    }
+    expect(StyleSheet.flatten(stopButton!.props.style).backgroundColor).toBe('#dd3333')
+    mockIsGenerating = false
+
+    // Disabled (no active provider) dims send button and disables it.
+    mockActiveProviderAvailable = false
+    mockComposerText = ''
+    await act(async () => {
+        inputRenderer!.update(<ChatInput />)
+    })
+    const disabledIcon = inputRenderer!.root.findByProps({ name: 'arrow-up' })
+    let disabledSendButton = disabledIcon.parent
+    while (disabledSendButton && typeof disabledSendButton.props.onPress !== 'function') {
+        disabledSendButton = disabledSendButton.parent
+    }
+    expect(disabledSendButton!.props.disabled).toBe(true)
+    expect(StyleSheet.flatten(disabledSendButton!.props.style).opacity).toBe(0.6)
 
     // Direct ChatInputOptions and ChatAppearancePreview checks.
     let optionsRenderer: ReturnType<typeof create>
@@ -733,7 +839,7 @@ test('ChatInput, ChatInputOptions, and ChatAppearancePreview become transparent 
         previewRenderer = create(<ChatAppearancePreview />)
     })
     expect(
-        StyleSheet.flatten(optionsRenderer!.root.findByProps({ name: 'caret-up' }).props.style)
+        StyleSheet.flatten(optionsRenderer!.root.findByProps({ name: 'up' }).props.style)
             .backgroundColor
     ).toBe('transparent')
 

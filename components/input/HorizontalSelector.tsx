@@ -21,6 +21,7 @@ import Animated, {
 import ThemedIcon, { type IconName } from '@components/icons/ThemedIcon'
 import { getSurfaceHairlineColor, isLightTheme, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 type HorizontalSelectorProps<T> = {
     values: {
@@ -143,7 +144,12 @@ const HorizontalSelector = <T,>({
                             key={index}
                             disabled={disabled}
                             onPress={() => {
-                                if (!disabled) onPress(item.value)
+                                if (!disabled) {
+                                    if (item.value !== selected) {
+                                        triggerSelectionHaptic()
+                                    }
+                                    onPress(item.value)
+                                }
                             }}
                             style={[
                                 {
