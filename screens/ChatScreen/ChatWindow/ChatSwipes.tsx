@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router'
-import React, { useCallback } from 'react'
+import React, { useCallback, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, {
     measure,
@@ -22,6 +22,8 @@ import { getSurfaceHairlineColor, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
+import RegenerateSheet from './RegenerateSheet'
+
 type SwipesProps = {
     isGenerating: boolean
     isGreeting: boolean
@@ -32,6 +34,7 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
     const styles = useStyles()
     const { chatId } = Chats.useChat()
     const canGenerate = useCanStartGeneration(chatId)
+    const [regenSheetVisible, setRegenSheetVisible] = useState(false)
     const { data: swipeIdListData } = useLiveQueryAsync(Chats.db.live.swipeIds(swipe.entry_id), {
         key: ['swipe-ids', swipe.entry_id],
         watch: [{ table: 'chat_swipes' }],
@@ -148,7 +151,7 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
                     <IconButton
                         onPressIn={handleControlPressIn}
                         onPressOut={handleControlPressOut}
-                        onPress={() => regenerateResponse(swipe)}
+                        onPress={() => setRegenSheetVisible(true)}
                         onLongPress={() => regenerateResponse(swipe, false)}
                         disabled={isGenerating}
                         viewStyle={styles.swipeButton}
@@ -184,6 +187,16 @@ const ChatSwipes: React.FC<SwipesProps> = ({ isGenerating, isGreeting, swipe }) 
                     iconSize={15}
                 />
             </Animated.View>
+            {!isGreeting && regenSheetVisible && (
+                <RegenerateSheet
+                    visible
+                    onClose={() => setRegenSheetVisible(false)}
+                    onConfirm={(instruction) => {
+                        if (instruction) void regenerateResponse(swipe, false, instruction)
+                        else void regenerateResponse(swipe)
+                    }}
+                />
+            )}
         </View>
     )
 }

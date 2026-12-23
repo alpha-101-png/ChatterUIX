@@ -7,13 +7,15 @@ import { StyleSheet, View } from 'react-native'
 import GuideTarget from '@components/guides/GuideTarget'
 import ContextMenu from '@components/views/ContextMenu'
 import ContextUsage from '@components/views/ContextUsage'
-import Drawer from '@components/views/Drawer'
+import { useChatGenerating } from '@lib/engine/generation/hooks'
+import { impersonateUser, useImpersonating } from '@lib/engine/impersonate'
 import { useChatComposerStyles } from '@lib/hooks/useChatBubbleStyle'
 import { Chats } from '@lib/state/chat'
 import { useSummaryPanelState } from '@lib/summaries/panelState'
 import { Theme } from '@lib/theme/ThemeManager'
 
 import { useAuthorNoteState } from '../AuthorNote'
+import { usePersonaPickerState } from '../PersonaPickerSheet'
 
 type ChatOptionsProps = {
     disabled: boolean
@@ -26,13 +28,11 @@ const ChatOptions: React.FC<ChatOptionsProps> = ({ disabled }) => {
     // The percentage-based graph follows the action rows instead of sizing the menu.
     const [optionsWidth, setOptionsWidth] = useState(0)
     const { ref } = useAuthorNoteState()
+    const openPersonaPicker = usePersonaPickerState((state) => state.open)
     const chatId = Chats.useChatState((state) => state.id)
+    const isGenerating = useChatGenerating(chatId)
+    const isImpersonating = useImpersonating(chatId)
     const openSummaries = useSummaryPanelState((state) => state.open)
-    const setShow = Drawer.useDrawerStore((state) => state.setShow)
-
-    const setShowChat = (b: boolean) => {
-        setShow(Drawer.ID.CHATLIST, b)
-    }
 
     return (
         <ContextMenu disabled={disabled} placement="top">
@@ -65,6 +65,21 @@ const ChatOptions: React.FC<ChatOptionsProps> = ({ disabled }) => {
                         icon="left"
                     />
                     <ContextMenu.Button
+                        label={t('chat.input.actions.persona')}
+                        icon="user"
+                        onPress={() => {
+                            openPersonaPicker()
+                        }}
+                    />
+                    <ContextMenu.Button
+                        label={t('chat.input.actions.impersonate')}
+                        icon="highlight"
+                        disabled={chatId === undefined || isGenerating || isImpersonating}
+                        onPress={() => {
+                            if (chatId !== undefined) void impersonateUser(chatId)
+                        }}
+                    />
+                    <ContextMenu.Button
                         label={t('summary.title')}
                         icon="file-text"
                         disabled={chatId === undefined}
@@ -77,7 +92,7 @@ const ChatOptions: React.FC<ChatOptionsProps> = ({ disabled }) => {
                             ref?.current?.open()
                         }}
                         label={t('chat.input.actions.authorNotes')}
-                        icon="paper-clip"
+                        icon="book"
                     />
                     <ContextMenu.Button
                         closeOnPress={false}
@@ -87,13 +102,6 @@ const ChatOptions: React.FC<ChatOptionsProps> = ({ disabled }) => {
                         }}
                         label={t('chat.input.actions.editCharacter')}
                         icon="edit"
-                    />
-                    <ContextMenu.Button
-                        onPress={() => {
-                            setShowChat(true)
-                        }}
-                        label={t('chat.input.actions.chatHistory')}
-                        icon="paper-clip"
                     />
                 </View>
             </ContextMenu.Body>

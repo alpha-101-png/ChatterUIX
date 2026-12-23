@@ -1,14 +1,14 @@
 import { ImageBackground } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useEffect, useRef, useState } from 'react'
-import { FlatList, type FlatListProps, StyleSheet } from 'react-native'
+import { FlatList, type FlatListProps, Image, StyleSheet, View } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import { useShallow } from 'zustand/react/shallow'
 
 import Drawer from '@components/views/Drawer'
 import { EdgeFadeFlatList } from '@components/views/EdgeFade'
 import HeaderTitle from '@components/views/HeaderTitle'
-import { AppSettings } from '@lib/constants/appSettings'
+import { AppSettings, AppSettingsDefault } from '@lib/constants/appSettings'
 import { useDebounce } from '@lib/hooks/Debounce'
 import { useLiveQuerySync } from '@lib/hooks/liveQuery'
 import { useAppMode } from '@lib/state/AppMode'
@@ -17,6 +17,7 @@ import { Characters } from '@lib/state/characters'
 import { Chats, ScrollData } from '@lib/state/chat'
 import { withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
+import { resolveChatBackground } from '@lib/utils/chatBackground'
 import { AppDirectory } from '@lib/utils/File'
 
 import { ChatActionAnchorProvider } from './ChatActionAnchor'
@@ -56,6 +57,7 @@ type ChatWindowProps = {
 
 const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
     const backgroundImage = Characters.useCharacterState((state) => state.card?.background_image)
+    const characterImageId = Characters.useCharacterState((state) => state.card?.image_id)
     const { color } = Theme.useTheme()
 
     const { appMode } = useAppMode()
@@ -63,6 +65,8 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
     const [showModelname] = useMMKVBoolean(AppSettings.ShowModelInChat)
     const [showJump, setShowJump] = useState(false)
     const [autoScroll] = useMMKVBoolean(AppSettings.AutoScroll)
+    const [useCharacterAvatar] = useMMKVBoolean(AppSettings.CharacterAvatarBackground)
+    const [failedAvatarUri, setFailedAvatarUri] = useState<string | null>(null)
     const scrolledRequest = useRef<ScrollData | undefined>(undefined)
 
     const { data: entryIdList, updatedAt } = useLiveQuerySync(Chats.db.live.messageIds(chatId), {
@@ -142,7 +146,28 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
     }, 200)
 
     const image = useBackgroundStore((state) => state.image)
-    const hasCustomWallpaper = Boolean(backgroundImage || image)
+    const avatarBlur = useBackgroundStore((state) => state.avatarBlur)
+    const avatarDim = useBackgroundStore((state) => state.avatarDim)
+    const characterAvatarUri =
+        typeof characterImageId === 'number' && characterImageId >= 0
+            ? Characters.getCardImageUri(characterImageId)
+            : undefined
+    const resolvedBackground = resolveChatBackground({
+        useCharacterAvatar:
+            useCharacterAvatar ?? AppSettingsDefault[AppSettings.CharacterAvatarBackground],
+        characterImageId,
+        characterImageUri: characterAvatarUri,
+        avatarLoadFailed: !!characterAvatarUri && failedAvatarUri === characterAvatarUri,
+        characterBackgroundImage: backgroundImage,
+        characterBackgroundUri:
+            typeof backgroundImage === 'number' && backgroundImage >= 0
+                ? Characters.getCardImageUri(backgroundImage)
+                : undefined,
+        globalImage: image,
+        globalImageUri: image ? AppDirectory.Assets + image : undefined,
+        avatarBlur,
+        avatarDim,
+    })
     const ambientTop = withAlpha(color.primary._500, 0.14)
     const ambientMid = withAlpha(color.primary._500, 0.05)
     const ambientClear = withAlpha(color.primary._500, 0)
@@ -169,17 +194,40 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
 
     return (
         <ChatActionAnchorProvider>
-            <ImageBackground
-                cachePolicy="none"
-                style={{ flex: 1 }}
-                source={{
-                    uri: backgroundImage
-                        ? Characters.getCardImageUri(backgroundImage)
-                        : image
-                          ? AppDirectory.Assets + image
-                          : '',
-                }}>
-                {!hasCustomWallpaper && (
+            <View style={{ flex: 1, backgroundColor: color.neutral._100 }}>
+                {resolvedBackground.kind === 'avatar' && (
+                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                        <Image
+                            source={{ uri: resolvedBackground.uri }}
+                            resizeMode="cover"
+                            blurRadius={resolvedBackground.blurRadius}
+                            style={StyleSheet.absoluteFill}
+                            onError={() => setFailedAvatarUri(resolvedBackground.uri)}
+                        />
+                        <View
+                            pointerEvents="none"
+                            style={[
+                                StyleSheet.absoluteFill,
+                                {
+                                    backgroundColor: withAlpha(
+                                        color.neutral._100,
+                                        resolvedBackground.dimOpacity
+                                    ),
+                                },
+                            ]}
+                        />
+                    </View>
+                )}
+                {resolvedBackground.kind === 'wallpaper' && (
+                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                        <ImageBackground
+                            cachePolicy="none"
+                            style={StyleSheet.absoluteFill}
+                            source={{ uri: resolvedBackground.uri }}
+                        />
+                    </View>
+                )}
+                {resolvedBackground.kind === 'solid' && (
                     <LinearGradient
                         pointerEvents="none"
                         colors={[ambientTop, ambientMid, ambientClear]}
@@ -264,7 +312,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
                 />
 
                 <ChatActionOverlay chatId={chatId} />
-            </ImageBackground>
+            </View>
         </ChatActionAnchorProvider>
     )
 }

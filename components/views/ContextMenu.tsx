@@ -1,4 +1,3 @@
-import AntDesign, { AntDesignIconName } from '@react-native-vector-icons/ant-design/static'
 import { useFocusEffect } from 'expo-router'
 import {
     createContext,
@@ -10,6 +9,7 @@ import {
     useRef,
     useState,
 } from 'react'
+import ThemedIcon, { type IconName } from '@components/icons/ThemedIcon'
 import { useTranslation } from 'react-i18next'
 import {
     BackHandler,
@@ -116,7 +116,7 @@ function Root({ children, placement = 'auto', disabled = false }: ContextMenuPro
 
 type RowProps = {
     label?: string
-    icon?: AntDesignIconName
+    icon?: IconName
     iconSize?: number
     labelStyle?: StyleProp<TextStyle>
     iconStyle?: StyleProp<TextStyle>
@@ -356,7 +356,7 @@ function Row({ label, icon, iconSize, labelStyle, iconStyle, variant }: RowProps
     const textStyle = variant === 'warning' ? styles.warningText : styles.text
     return (
         <>
-            {icon && <AntDesign name={icon} size={iconSize} style={[textStyle, iconStyle]} />}
+            {icon && <ThemedIcon iconName={icon} size={iconSize} style={[textStyle, iconStyle]} />}
             {label !== undefined && <Text style={[textStyle, labelStyle]}>{label}</Text>}
         </>
     )

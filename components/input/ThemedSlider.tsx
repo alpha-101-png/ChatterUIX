@@ -9,6 +9,7 @@ type ThemedSliderProps = {
     label?: string
     value: number
     onValueChange: (value: number) => void
+    onLiveValueChange?: (value: number) => void
     min?: number
     max?: number
     step?: number
@@ -24,6 +25,7 @@ const ThemedSlider: React.FC<ThemedSliderProps> = ({
     label,
     value,
     onValueChange,
+    onLiveValueChange,
     min = 0,
     max = 1,
     step = 0,
@@ -51,7 +53,10 @@ const ThemedSlider: React.FC<ThemedSliderProps> = ({
 
     const handleLiveSliderChange = (v: number) => {
         const clamped = clampSlider(v)
-        if (!isNaN(clamped)) setTextValue(clamped.toString())
+        if (!isNaN(clamped)) {
+            setTextValue(clamped.toString())
+            onLiveValueChange?.(clamped)
+        }
     }
 
     const handleSliderChange = (v: number) => {

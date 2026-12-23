@@ -32,6 +32,7 @@ import { useAudioAttachmentPicker } from '@lib/audio/useAudioAttachmentPicker'
 import { AppSettings } from '@lib/constants/appSettings'
 import { useChatGenerating, useCanStartGeneration } from '@lib/engine/generation/hooks'
 import { abortGeneration } from '@lib/engine/generation/runtime'
+import { abortImpersonation, useImpersonating } from '@lib/engine/impersonate'
 import { submitMessage } from '@lib/engine/Inference'
 import { useActiveProvider } from '@lib/hooks/ActiveProvider'
 import { useUnfocusTextInput } from '@lib/hooks/UnfocusTextInput'
@@ -75,12 +76,14 @@ const ChatInput = () => {
         setAttachments((current) => [...current, ...selected])
     })
     const isGenerating = useChatGenerating(chatId)
+    const isImpersonating = useImpersonating(chatId)
+    const isStopping = isGenerating || isImpersonating
     const canGenerate = useCanStartGeneration(chatId)
     const sendDisabled =
-        (isPreparingAudio && !isGenerating) ||
-        (!canGenerate && !isGenerating) ||
+        (isPreparingAudio && !isStopping) ||
+        (!canGenerate && !isStopping) ||
         !chatId ||
-        (!activeProvider && !isGenerating)
+        (!activeProvider && !isStopping)
     const sendSpring = useSpringPress(sendDisabled)
 
     const { newMessage, setNewMessage, clearSubmittedText } = useChatInputTextStore(
@@ -92,9 +95,9 @@ const ChatInput = () => {
     )
 
     const hasSendableContent = newMessage.trim().length > 0 || attachments.length > 0
-    const showAccentFill = isGenerating || (activeProvider && hasSendableContent)
+    const showAccentFill = isStopping || (activeProvider && hasSendableContent)
     const sendButtonTransparent = transparent && !showAccentFill
-    const sendFillColor = isGenerating
+    const sendFillColor = isStopping
         ? color.error._500
         : activeProvider && hasSendableContent
           ? color.primary._500
@@ -102,7 +105,7 @@ const ChatInput = () => {
     const placeholderColor = transparent
         ? withAlpha(color.text._100, lightTheme ? 0.58 : 0.68)
         : withAlpha(color.text._100, lightTheme ? 0.45 : 0.5)
-    const sendIconColor = isGenerating
+    const sendIconColor = isStopping
         ? getContrastingColor(color.error._500)
         : activeProvider && hasSendableContent
           ? getContrastingColor(color.primary._500)
@@ -114,12 +117,18 @@ const ChatInput = () => {
 
     const abortResponse = async () => {
         triggerSelectionHaptic()
+        if (chatId === undefined) return
+        if (isImpersonating) {
+            Logger.info(t('chat.input.errors.abortGeneration'))
+            await abortImpersonation(chatId)
+            return
+        }
         Logger.info(t('chat.input.errors.abortGeneration'))
-        if (chatId !== undefined) await abortGeneration(chatId)
+        await abortGeneration(chatId)
     }
 
     const handleSend = async () => {
-        if (!chatId || !canGenerate || isPreparingAudio) return
+        if (!chatId || !canGenerate || isPreparingAudio || isImpersonating) return
         triggerLightImpactHaptic()
         Keyboard.dismiss()
         try {
@@ -418,7 +427,7 @@ const ChatInput = () => {
                                   ? t('chat.input.noModelLoaded')
                                   : t('chat.input.noConnection')
                         }
-                        editable={activeProvider}
+                        editable={activeProvider && !isImpersonating}
                         placeholderTextColor={placeholderColor}
                         value={newMessage}
                         onChangeText={(text) => {
@@ -452,12 +461,12 @@ const ChatInput = () => {
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     backgroundColor: showAccentFill ? sendFillColor : 'transparent',
-                                    opacity: !activeProvider && !isGenerating ? 0.6 : 1,
+                                    opacity: !activeProvider && !isStopping ? 0.6 : 1,
                                 }}
-                                onPress={isGenerating ? abortResponse : handleSend}>
-                                {isPreparingAudio && !isGenerating ? (
+                                onPress={isStopping ? abortResponse : handleSend}>
+                                {isPreparingAudio && !isStopping ? (
                                     <ThemedSpinner size={20} color={sendIconColor} />
-                                ) : isGenerating ? (
+                                ) : isStopping ? (
                                     <Octicons name="square" color={sendIconColor} size={16} />
                                 ) : (
                                     <AntDesign name="arrow-up" color={sendIconColor} size={20} />

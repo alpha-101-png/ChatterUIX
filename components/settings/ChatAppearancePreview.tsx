@@ -1,16 +1,20 @@
 import AntDesign from '@react-native-vector-icons/ant-design/static'
 import { ImageBackground } from 'expo-image'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { View } from 'react-native'
+import { Image, StyleSheet, View } from 'react-native'
+import { useMMKVBoolean } from 'react-native-mmkv'
 
 import TText from '@components/text/TText'
 import { FloatingBottomGradient, GlassSurface } from '@components/views/GlassSurface'
+import { AppSettings, AppSettingsDefault } from '@lib/constants/appSettings'
 import { useChatBubbleStyle, useChatComposerStyles } from '@lib/hooks/useChatBubbleStyle'
 import { useBackgroundStore } from '@lib/state/BackgroundImage'
 import { Characters } from '@lib/state/characters'
 import type { ChatMessage } from '@lib/state/chat'
 import { isLightTheme, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
+import { resolveChatBackground } from '@lib/utils/chatBackground'
 import { useChatFontFamily } from '@lib/utils/chatFont'
 import { AppDirectory } from '@lib/utils/File'
 import ChatFrame from '@screens/ChatScreen/ChatWindow/ChatFrame'
@@ -57,8 +61,13 @@ const ChatAppearancePreview = ({
         inputBackgroundColor,
         iconBackdropColor,
     } = useChatComposerStyles()
+    const [useCharacterAvatar] = useMMKVBoolean(AppSettings.CharacterAvatarBackground)
+    const [failedAvatarUri, setFailedAvatarUri] = useState<string | null>(null)
     const image = useBackgroundStore((state) => state.image)
+    const avatarBlur = useBackgroundStore((state) => state.avatarBlur)
+    const avatarDim = useBackgroundStore((state) => state.avatarDim)
     const characterName = Characters.useCharacterState((state) => state.card?.name)
+    const characterImageId = Characters.useCharacterState((state) => state.card?.image_id)
     const characterImage = Characters.useCharacterState((state) => state.card?.background_image)
     const userName = Characters.useUserStore((state) => state.card?.name)
     const entries = [
@@ -75,12 +84,26 @@ const ChatAppearancePreview = ({
             t('settings.appearance.previewAnswer')
         ),
     ]
-    const uri =
-        characterBackground && characterImage
-            ? Characters.getCardImageUri(characterImage)
-            : image
-              ? AppDirectory.Assets + image
-              : undefined
+    const characterAvatarUri =
+        typeof characterImageId === 'number' && characterImageId >= 0
+            ? Characters.getCardImageUri(characterImageId)
+            : undefined
+    const resolvedBackground = resolveChatBackground({
+        useCharacterAvatar:
+            useCharacterAvatar ?? AppSettingsDefault[AppSettings.CharacterAvatarBackground],
+        characterImageId,
+        characterImageUri: characterAvatarUri,
+        avatarLoadFailed: !!characterAvatarUri && failedAvatarUri === characterAvatarUri,
+        characterBackgroundImage: characterBackground ? characterImage : null,
+        characterBackgroundUri:
+            characterBackground && typeof characterImage === 'number' && characterImage >= 0
+                ? Characters.getCardImageUri(characterImage)
+                : undefined,
+        globalImage: image,
+        globalImageUri: image ? AppDirectory.Assets + image : undefined,
+        avatarBlur,
+        avatarDim,
+    })
     return (
         <View
             style={{
@@ -91,9 +114,7 @@ const ChatAppearancePreview = ({
             <TText color="400">
                 {t('settings.appearance.preview')} · {color.name}
             </TText>
-            <ImageBackground
-                source={uri ? { uri } : undefined}
-                cachePolicy="none"
+            <View
                 style={{
                     backgroundColor: color.neutral._100,
                     borderRadius: 16,
@@ -101,6 +122,38 @@ const ChatAppearancePreview = ({
                     borderWidth: 1,
                     borderColor: color.neutral._300,
                 }}>
+                {resolvedBackground.kind === 'avatar' && (
+                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                        <Image
+                            source={{ uri: resolvedBackground.uri }}
+                            resizeMode="cover"
+                            blurRadius={resolvedBackground.blurRadius}
+                            style={StyleSheet.absoluteFill}
+                            onError={() => setFailedAvatarUri(resolvedBackground.uri)}
+                        />
+                        <View
+                            pointerEvents="none"
+                            style={[
+                                StyleSheet.absoluteFill,
+                                {
+                                    backgroundColor: withAlpha(
+                                        color.neutral._100,
+                                        resolvedBackground.dimOpacity
+                                    ),
+                                },
+                            ]}
+                        />
+                    </View>
+                )}
+                {resolvedBackground.kind === 'wallpaper' && (
+                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                        <ImageBackground
+                            source={{ uri: resolvedBackground.uri }}
+                            cachePolicy="none"
+                            style={StyleSheet.absoluteFill}
+                        />
+                    </View>
+                )}
                 <FloatingBottomGradient
                     visible={!transparentInput}
                     height={64}
@@ -209,7 +262,7 @@ const ChatAppearancePreview = ({
                         </View>
                     </View>
                 </View>
-            </ImageBackground>
+            </View>
         </View>
     )
 }

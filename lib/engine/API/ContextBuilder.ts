@@ -54,6 +54,10 @@ export interface ContextBuilderParams {
     bypassContextLength?: boolean
     messageLoader?: MessageLoader
     dataSources?: DataSource[]
+    /** Ephemeral per-request system instruction (never persisted). */
+    ephemeralSystemInstruction?: string
+    /** Ephemeral per-request trailing user turn (used for impersonation; never persisted). */
+    trailingUserInstruction?: string
 }
 
 type TextData = { type: 'input_text' | 'text'; text: string }
@@ -443,6 +447,21 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
 
         // Indexed insertions are depths measured back from the newest message.
         insertMessage(Math.max(0, contextMessages.length - index), syntheticMessage)
+    }
+
+    const ephemeralSystem = params.ephemeralSystemInstruction?.trim()
+    if (ephemeralSystem) {
+        systemPrompt = systemPrompt.trim()
+            ? `${systemPrompt}\n\n${ephemeralSystem}`
+            : ephemeralSystem
+    }
+
+    const trailingUser = params.trailingUserInstruction?.trim()
+    if (trailingUser) {
+        contextMessages.push({
+            role: 'user',
+            content: filterContextText(trailingUser, instruct, params.textFilter),
+        })
     }
 
     Logger.info(`Approximate Context Size: ${totalLength}`)

@@ -12,7 +12,11 @@ import { Theme } from '@lib/theme/ThemeManager'
 
 import UserListing from './UserListing'
 
-const UserList = () => {
+type UserListProps = {
+    onSelectPersona?: () => void
+}
+
+const UserList: React.FC<UserListProps> = ({ onSelectPersona }) => {
     const { t } = useTranslation()
     const { color, spacing, fontSize } = Theme.useTheme()
 
@@ -69,7 +73,9 @@ const UserList = () => {
                     data={data}
                     showsVerticalScrollIndicator={false}
                     keyExtractor={(item) => item.id.toString()}
-                    renderItem={({ item, index }) => <UserListing user={item} />}
+                    renderItem={({ item }) => (
+                        <UserListing user={item} onSelect={onSelectPersona} />
+                    )}
                     initialScrollIndex={Math.max(currentIndex, 0)}
                 />
                 <ThemedButton

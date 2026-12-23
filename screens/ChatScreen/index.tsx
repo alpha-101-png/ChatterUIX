@@ -32,6 +32,7 @@ import AuthorNoteSheet from './AuthorNote'
 import AuthorNoteEditor from './AuthorNote/AuthorNoteEditor'
 import ChatEditor from './ChatWindow/ChatEditor'
 import ChatNotices from './ChatNotices'
+import PersonaPickerSheet from './PersonaPickerSheet'
 import SummarySheet from './Summaries'
 
 const ChatScreen = () => {
@@ -171,6 +172,7 @@ const ChatScreen = () => {
                         <SummarySheet />
                         <AuthorNoteSheet />
                         <AuthorNoteEditor />
+                        <PersonaPickerSheet />
                         <NoticeStack>
                             <OperationNotices />
                             {typeof chatId === 'number' && <ChatNotices chatId={chatId} />}

@@ -234,6 +234,11 @@ jest.mock('../screens/ChatScreen/ChatWindow/ChatAttachments', () => ({
     default: () => null,
 }))
 
+jest.mock('../screens/ChatScreen/ChatWindow/RegenerateSheet', () => ({
+    __esModule: true,
+    default: () => null,
+}))
+
 jest.mock('../screens/ChatScreen/ChatWindow/ChatText', () => ({
     __esModule: true,
     default: () => null,

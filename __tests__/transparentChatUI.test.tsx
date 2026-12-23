@@ -255,6 +255,12 @@ jest.mock('../lib/engine/Inference', () => ({
     submitMessage: jest.fn().mockResolvedValue(true),
 }))
 
+jest.mock('../lib/engine/impersonate', () => ({
+    impersonateUser: jest.fn().mockResolvedValue(true),
+    abortImpersonation: jest.fn().mockResolvedValue(undefined),
+    useImpersonating: () => false,
+}))
+
 jest.mock('../lib/state/AppMode', () => ({
     useAppMode: () => ({ appMode: 'remote' }),
 }))
@@ -343,6 +349,13 @@ jest.mock('../screens/ChatScreen/AuthorNote', () => ({
     __esModule: true,
     default: () => null,
     useAuthorNoteState: () => ({ ref: { current: null } }),
+}))
+
+jest.mock('../screens/ChatScreen/PersonaPickerSheet', () => ({
+    __esModule: true,
+    default: () => null,
+    usePersonaPickerState: (selector: (s: { open: () => void }) => unknown) =>
+        selector({ open: jest.fn() }),
 }))
 
 jest.mock('../screens/ChatScreen/AuthorNote/AuthorNoteEditor', () => ({

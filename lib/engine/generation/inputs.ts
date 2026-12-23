@@ -182,6 +182,8 @@ export const captureGenerationInputs = (
         bypassContextLength: !!mmkv.getBoolean(AppSettings.BypassContextLength),
         stopSequence: stopSequence,
         dataSources: dataSources,
+        ephemeralSystemInstruction: undefined as string | undefined,
+        trailingUserInstruction: undefined as string | undefined,
     }
 }
 export type GenerationInputs = ReturnType<typeof captureGenerationInputs>
@@ -309,6 +311,8 @@ export const prepareGenerationContext = async (
                 : Chats.actions.countMessageTokens(message, tokenizer),
         cache: { characterCounts, userCounts, instructCache },
         dataSources: await inputs.dataSources,
+        ephemeralSystemInstruction: inputs.ephemeralSystemInstruction,
+        trailingUserInstruction: inputs.trailingUserInstruction,
     }
 }
 

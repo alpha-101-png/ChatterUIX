@@ -10,8 +10,29 @@ import { AppDirectory, copyFile, deleteFile } from '@lib/utils/File'
 
 import { Logger } from './Logger'
 
+export const DEFAULT_AVATAR_BLUR = 12
+export const DEFAULT_AVATAR_DIM = 50
+export const AVATAR_BLUR_MIN = 0
+export const AVATAR_BLUR_MAX = 25
+export const AVATAR_DIM_MIN = 0
+export const AVATAR_DIM_MAX = 80
+
+export const clampAvatarBlur = (value: number | undefined): number => {
+    const safe = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_AVATAR_BLUR
+    return Math.min(AVATAR_BLUR_MAX, Math.max(AVATAR_BLUR_MIN, Math.round(safe)))
+}
+
+export const clampAvatarDim = (value: number | undefined): number => {
+    const safe = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_AVATAR_DIM
+    return Math.min(AVATAR_DIM_MAX, Math.max(AVATAR_DIM_MIN, Math.round(safe)))
+}
+
 type BackgroundImageStateProps = {
     image?: string
+    avatarBlur: number
+    avatarDim: number
+    setAvatarBlur: (blur: number) => void
+    setAvatarDim: (dim: number) => void
     importImage: () => Promise<void>
     removeImage: () => void
 }
@@ -20,6 +41,10 @@ export const useBackgroundStore = create<BackgroundImageStateProps>()(
     persist(
         (set, get) => ({
             image: undefined,
+            avatarBlur: DEFAULT_AVATAR_BLUR,
+            avatarDim: DEFAULT_AVATAR_DIM,
+            setAvatarBlur: (blur) => set({ avatarBlur: clampAvatarBlur(blur) }),
+            setAvatarDim: (dim) => set({ avatarDim: clampAvatarDim(dim) }),
 
             importImage: async () => {
                 try {
@@ -53,7 +78,11 @@ export const useBackgroundStore = create<BackgroundImageStateProps>()(
         }),
         {
             name: Storage.BackgroundImage,
-            partialize: (state) => ({ image: state.image }),
+            partialize: (state) => ({
+                image: state.image,
+                avatarBlur: state.avatarBlur,
+                avatarDim: state.avatarDim,
+            }),
             storage: createMMKVStorage(),
             version: 1,
         }

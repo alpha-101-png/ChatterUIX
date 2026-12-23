@@ -9,15 +9,17 @@ import Drawer from '@components/views/Drawer'
 import { Characters } from '@lib/state/characters'
 import { CharacterLinks } from '@lib/state/characters/links'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 import { getFriendlyTimeStamp } from '@lib/utils/Time'
 
 type UserCardListItem = Awaited<ReturnType<typeof Characters.db.live.cardList>>[0]
 
 type UserListingProps = {
     user: UserCardListItem
+    onSelect?: () => void
 }
 
-const UserListing: React.FC<UserListingProps> = ({ user }) => {
+const UserListing: React.FC<UserListingProps> = ({ user, onSelect }) => {
     const { t } = useTranslation()
     const styles = useStyles()
     const setShow = Drawer.useDrawerStore((state) => state.setShow)
@@ -90,8 +92,10 @@ const UserListing: React.FC<UserListingProps> = ({ user }) => {
             <ContextMenu.Trigger
                 longPress
                 onPress={() => {
+                    triggerSelectionHaptic()
                     setCard(user.id)
-                    setShowDrawer(false)
+                    if (onSelect) onSelect()
+                    else setShowDrawer(false)
                 }}>
                 <View
                     style={

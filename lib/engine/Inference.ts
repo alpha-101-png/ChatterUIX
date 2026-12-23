@@ -122,8 +122,19 @@ export async function submitMessage(chatId: number, input: SubmitMessageInput) {
     }
 }
 
-export async function regenerateResponse(swipe: ChatSwipe, regenCache = true) {
-    const resetLength = regenCache ? swipe.reset_length : null
+export const formatRegenerateInstruction = (instruction: string): string => {
+    const trimmed = instruction.trim()
+    return `[Temporary instruction for this reply only — follow strictly for the next assistant message and ignore after:\n${trimmed}]`
+}
+
+export async function regenerateResponse(
+    swipe: ChatSwipe,
+    regenCache = true,
+    instruction?: string
+) {
+    const trimmedInstruction = instruction?.trim() ?? ''
+    const hasCustomInstruction = trimmedInstruction.length > 0
+    const resetLength = !hasCustomInstruction && regenCache ? swipe.reset_length : null
     const hasCheckpoint = typeof resetLength === 'number'
     const replacement = hasCheckpoint ? swipe.swipe.slice(0, resetLength) : ''
     const reasoning = Chats.db.query.reasoning(swipe.id)
@@ -134,7 +145,12 @@ export async function regenerateResponse(swipe: ChatSwipe, regenCache = true) {
     )
     if (generationId === undefined) return
     try {
-        getGenerationRuntime(generationId).swipeChanges = {
+        const runtime = getGenerationRuntime(generationId)
+        if (hasCustomInstruction && runtime.inputs) {
+            runtime.inputs.ephemeralSystemInstruction =
+                formatRegenerateInstruction(trimmedInstruction)
+        }
+        runtime.swipeChanges = {
             startedAt: new Date(),
             resetTimings: true,
             resetLength: hasCheckpoint ? resetLength : null,

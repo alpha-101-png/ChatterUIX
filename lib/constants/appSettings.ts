@@ -34,6 +34,7 @@ export enum AppSettings {
     TransparentChatUI = 'settings-transparent-chat-ui',
     TransparentChatInput = 'settings-transparent-chat-input',
     HapticFeedbackEnabled = 'settings-haptic-feedback-enabled',
+    CharacterAvatarBackground = 'settings-character-avatar-background',
 }
 
 /**
@@ -75,4 +76,5 @@ export const AppSettingsDefault: Record<AppSettings, boolean> = {
     [AppSettings.TransparentChatUI]: false,
     [AppSettings.TransparentChatInput]: false,
     [AppSettings.HapticFeedbackEnabled]: true,
+    [AppSettings.CharacterAvatarBackground]: false,
 }
