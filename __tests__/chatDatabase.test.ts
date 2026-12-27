@@ -423,7 +423,31 @@ describeSQLite('chat database integration', () => {
                 contextLorebooks()
                     .all()
                     .map((book) => book.id)
+            ).toEqual([])
+            expect(
+                contextLorebooks([101, 102, 101])
+                    .all()
+                    .map((book) => book.id)
             ).toEqual([101])
+            database
+                .insert(lorebooks)
+                .values({
+                    id: 104,
+                    name: 'InactiveFlagBook',
+                    description: '',
+                    active: false,
+                    token_budget: 300,
+                })
+                .run()
+            database
+                .insert(lorebookEntries)
+                .values({ lorebook_id: 104, name: 'Enabled', enable: true })
+                .run()
+            expect(
+                contextLorebooks([104])
+                    .all()
+                    .map((book) => book.id)
+            ).toEqual([104])
         } finally {
             database.delete(authorNotes).run()
             database.delete(lorebooks).run()

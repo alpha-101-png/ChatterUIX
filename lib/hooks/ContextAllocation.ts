@@ -13,6 +13,10 @@ import { useAppMode } from '@lib/state/AppMode'
 import { Characters } from '@lib/state/characters'
 import { Chats } from '@lib/state/chat'
 import { defaultSystemPromptFormat, Instructs, type InstructTokenCache } from '@lib/state/Instructs'
+import {
+    parseNumericLorebookIds,
+    useAttachedLorebookIds,
+} from '@lib/state/lorebooks/attachments'
 import { useCurrentSampler } from '@lib/state/samplerStore'
 import { summaryList } from '@lib/summaries/db'
 import {
@@ -40,6 +44,9 @@ export const useContextAllocation = (generatedLength?: number) => {
             ? !useModelTemplate
             : apiConfig?.request.completionType.type === 'textCompletions'
     const character = Characters.useCharacterState((state) => state.card)
+    const attachedLorebookRawIds = useAttachedLorebookIds(character?.id)
+    const attachedLorebookIds = parseNumericLorebookIds(attachedLorebookRawIds)
+    const attachedLorebooksKey = attachedLorebookIds.join(',')
     const user = Characters.useUserStore((state) => state.card)
     const instruct = Instructs.useInstruct((state) => state.data) ?? Instructs.defaultInstruct
     const summariesEnabled = useSummarySettingsStore((state) => state.enabled)
@@ -58,10 +65,12 @@ export const useContextAllocation = (generatedLength?: number) => {
         key: ['allocation-notes', chatId, character?.id],
         watch: [{ table: 'author_notes' }],
     })
-    const { data: books } = useLiveQuerySync(contextLorebooks(), {
-        key: ['allocation-lorebooks'],
+    const { data: books } = useLiveQuerySync(contextLorebooks(attachedLorebookIds), {
+        key: ['allocation-lorebooks', attachedLorebooksKey],
+        enabled: attachedLorebookIds.length > 0,
         watch: [{ table: 'lorebooks' }, { table: 'lorebook_entries' }],
     })
+    const activeBooks = attachedLorebookIds.length > 0 ? books : []
     const { data: summaries } = useLiveQuerySync(summaryList(chatId ?? -1), {
         key: ['allocation-summaries', chatId],
         enabled: summariesEnabled && chatId !== undefined,
@@ -206,7 +215,7 @@ export const useContextAllocation = (generatedLength?: number) => {
         },
         capacity,
         [
-            ...books.map((book) => ({
+            ...activeBooks.map((book) => ({
                 key: 'lorebooks',
                 label: book.name,
                 tokens: book.token_budget ?? 0,

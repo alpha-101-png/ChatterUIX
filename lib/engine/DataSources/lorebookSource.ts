@@ -2,6 +2,7 @@ import { addDatabaseChangeListener } from 'expo-sqlite'
 
 import { LorebookEntryType, LorebookType } from '@db/schema'
 import { Lorebooks } from '@lib/state/lorebooks'
+import { useCharacterLorebooksStore } from '@lib/state/lorebooks/attachments'
 import {
     useLorebookPreferenceStore,
     type LorebookPreferenceStore,
@@ -283,14 +284,24 @@ const getSingleLorebookSource = async (
     }
 }
 
-const createLorebookDataSource = async () => {
+const createLorebookDataSource = async (characterId?: number): Promise<DataSource[]> => {
+    if (characterId === undefined || characterId === null) return []
+    const attachedIds = useCharacterLorebooksStore.getState().getAttachedNumericIds(characterId)
+    if (attachedIds.length === 0) return []
+
     const preferences = { ...useLorebookPreferenceStore.getState() }
     lorebookEntryCache.collect()
 
     const output: DataSource[] = []
-    const lorebooks = await Lorebooks.db.query.activeLorebooks()
+    const loadedLorebooks = await Lorebooks.db.query.lorebooksByIds(attachedIds)
+    const uniqueLorebooks = new Map<number, LorebookType>()
+    for (const lorebook of loadedLorebooks) {
+        if (!uniqueLorebooks.has(lorebook.id)) {
+            uniqueLorebooks.set(lorebook.id, lorebook)
+        }
+    }
 
-    for (const lorebook of lorebooks) {
+    for (const lorebook of uniqueLorebooks.values()) {
         const lorebookSource = await getSingleLorebookSource(lorebook, preferences)
         if (lorebookSource) {
             output.push(lorebookSource)

@@ -1,9 +1,12 @@
-import { and, eq, like } from 'drizzle-orm'
+import { and, count, eq, getTableColumns, inArray, like } from 'drizzle-orm'
 
 import { db as database } from '@db/db'
 import { lorebookEntries, lorebooks, LorebookType } from '@db/schema'
 
+import { parseNumericLorebookIds, useCharacterLorebooksStore } from './attachments'
 import { LorebookImport } from './schema'
+
+export type LorebookWithEntryCount = LorebookType & { entryCount: number }
 
 export namespace db {
     export namespace query {
@@ -17,11 +20,14 @@ export namespace db {
             return await database.query.lorebooks.findFirst({ where: eq(lorebooks.id, id) })
         }
 
-        export const activeLorebooks = async () => {
+        export const lorebooksByIds = async (ids: readonly (number | string)[]) => {
+            const uniqueIds = parseNumericLorebookIds(ids)
+            if (uniqueIds.length === 0) return []
             return await database.query.lorebooks.findMany({
-                where: eq(lorebooks.active, true),
+                where: inArray(lorebooks.id, uniqueIds),
             })
         }
+
         export const lorebookWithEntries = async (id: number) => {
             return await database.query.lorebooks.findFirst({
                 where: eq(lorebooks.id, id),
@@ -58,7 +64,7 @@ export namespace db {
             const { entries, ...lorebookRest } = lorebook
             const [{ lorebookId }] = await database
                 .insert(lorebooks)
-                .values([{ ...lorebookRest, active: true }])
+                .values([{ ...lorebookRest, active: false }])
                 .returning({ lorebookId: lorebooks.id })
 
             await database
@@ -68,6 +74,7 @@ export namespace db {
 
         export const deleteLorebook = async (id: number) => {
             await database.delete(lorebooks).where(eq(lorebooks.id, id))
+            useCharacterLorebooksStore.getState().pruneLorebook(id)
         }
 
         export const updateLorebookInfo = async (
@@ -92,6 +99,17 @@ export namespace db {
     export namespace live {
         export const lorebookList = () => {
             return database.query.lorebooks.findMany()
+        }
+
+        export const lorebookListWithEntryCounts = () => {
+            return database
+                .select({
+                    ...getTableColumns(lorebooks),
+                    entryCount: count(lorebookEntries.id),
+                })
+                .from(lorebooks)
+                .leftJoin(lorebookEntries, eq(lorebookEntries.lorebook_id, lorebooks.id))
+                .groupBy(lorebooks.id)
         }
 
         export const lorebookInfo = (id: number) => {

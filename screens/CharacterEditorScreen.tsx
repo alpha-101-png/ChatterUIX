@@ -14,8 +14,10 @@ import { useShallow } from 'zustand/react/shallow'
 
 import IconButton from '@components/buttons/IconButton'
 import ThemedButton from '@components/buttons/ThemedButton'
+import ThemedIcon from '@components/icons/ThemedIcon'
 import ListEditorSheet from '@components/input/ListEditorSheet'
 import ThemedTextInput from '@components/input/ThemedTextInput'
+import CharacterLorebookPickerModal from '@components/lorebooks/CharacterLorebookPickerModal'
 import Alert from '@components/views/Alert'
 import Avatar from '@components/views/Avatar'
 import AvatarViewer from '@components/views/AvatarViewer'
@@ -30,6 +32,11 @@ import { CharacterCard, Characters } from '@lib/state/characters'
 import { Chats } from '@lib/state/chat'
 import { useAvatarViewerStore } from '@lib/state/components/AvatarViewer'
 import { Logger } from '@lib/state/Logger'
+import {
+    Lorebooks,
+    useAttachedLorebookIds,
+    useCharacterLorebooksStore,
+} from '@lib/state/lorebooks'
 import {
     getCardCatchlightStyle,
     getContrastingColor,
@@ -209,6 +216,12 @@ type BentoCollapsibleTextTileProps = {
     readOnly?: boolean
 }
 
+export const formatCollapsedPreview = (value: string): string =>
+    value
+        .replace(/<br\s*\/?>/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+
 const BentoCollapsibleTextTile = ({
     title,
     value,
@@ -222,7 +235,7 @@ const BentoCollapsibleTextTile = ({
 }: BentoCollapsibleTextTileProps) => {
     const styles = useStyles()
     const { color } = Theme.useTheme()
-    const trimmedPreview = value.trim()
+    const trimmedPreview = formatCollapsedPreview(value)
 
     return (
         <View style={styles.bentoTile}>
@@ -316,6 +329,18 @@ const CharacterEditorScreen = () => {
     const [isDirty, setIsDirty] = useState(false)
     const [alternateGreetingIndex, setAlternateGreetingIndex] = useState(0)
     const [expandedTiles, setExpandedTiles] = useState<Record<string, boolean>>({})
+    const [showLorebookPicker, setShowLorebookPicker] = useState(false)
+    const attachedLorebookIds = useAttachedLorebookIds(characterId)
+    const { data: lorebookList } = useLiveQueryAsync(Lorebooks.db.live.lorebookList(), {
+        key: ['editor-lorebook-list'],
+        watch: [{ table: 'lorebooks' }],
+    })
+    const attachedLorebooks = useMemo(() => {
+        const byId = new Map(lorebookList.map((book) => [String(book.id), book]))
+        return attachedLorebookIds
+            .map((id) => byId.get(id))
+            .filter((book): book is NonNullable<typeof book> => book !== undefined)
+    }, [attachedLorebookIds, lorebookList])
 
     const tokenMetrics = useCardTokenMetrics(cardDraft, alternateGreetingIndex)
 
@@ -944,6 +969,74 @@ const CharacterEditorScreen = () => {
 
                         <Pressable
                             accessibilityRole="button"
+                            accessibilityLabel={t('character.editor.lorebooks.title')}
+                            onPress={() => {
+                                triggerSelectionHaptic()
+                                setShowLorebookPicker(true)
+                            }}
+                            style={({ pressed }) => [styles.bentoTile, pressed && { opacity: 0.78 }]}>
+                            <View style={styles.tileHeader}>
+                                <View style={styles.linksTitleCluster}>
+                                    <ThemedIcon
+                                        iconName="book"
+                                        size={16}
+                                        color={color.primary._500}
+                                    />
+                                    <Text style={styles.tileTitle}>
+                                        {t('character.editor.lorebooks.title')}
+                                    </Text>
+                                </View>
+                                <View style={styles.tileHeaderRight}>
+                                    <View style={styles.tokenBadge}>
+                                        <Text style={styles.tokenBadgeText}>
+                                            {t('character.editor.lorebooks.attachedCount', {
+                                                count: attachedLorebookIds.length,
+                                            })}
+                                        </Text>
+                                    </View>
+                                    <AntDesign name="right" size={14} color={color.text._400} />
+                                </View>
+                            </View>
+                            {attachedLorebooks.length > 0 ? (
+                                <View style={styles.lorebookChipRow}>
+                                    {attachedLorebooks.map((book) => (
+                                        <View key={book.id} style={styles.lorebookChip}>
+                                            <Text numberOfLines={1} style={styles.lorebookChipText}>
+                                                {book.name}
+                                            </Text>
+                                            <Pressable
+                                                accessibilityRole="button"
+                                                accessibilityLabel={t(
+                                                    'character.editor.lorebooks.removeAria',
+                                                    { name: book.name }
+                                                )}
+                                                hitSlop={6}
+                                                onPress={(event) => {
+                                                    event.stopPropagation?.()
+                                                    triggerSelectionHaptic()
+                                                    useCharacterLorebooksStore
+                                                        .getState()
+                                                        .detach(characterId, book.id)
+                                                }}
+                                                style={styles.lorebookChipRemove}>
+                                                <ThemedIcon
+                                                    iconName="close"
+                                                    size={11}
+                                                    color={color.text._300}
+                                                />
+                                            </Pressable>
+                                        </View>
+                                    ))}
+                                </View>
+                            ) : (
+                                <Text style={styles.previewPlaceholder}>
+                                    {t('character.editor.lorebooks.empty')}
+                                </Text>
+                            )}
+                        </Pressable>
+
+                        <Pressable
+                            accessibilityRole="button"
                             accessibilityLabel={t('character.editor.actions.manageLinks')}
                             onPress={() => {
                                 triggerSelectionHaptic()
@@ -1017,6 +1110,12 @@ const CharacterEditorScreen = () => {
                     </KeyboardAwareScrollView>
                 )}
             </ImageBackground>
+            <CharacterLorebookPickerModal
+                visible={showLorebookPicker}
+                characterId={characterId}
+                characterName={cardDraft?.name || characterName}
+                onClose={() => setShowLorebookPicker(false)}
+            />
         </SafeAreaView>
     )
 }
@@ -1238,6 +1337,42 @@ const useStyles = () => {
             columnGap: spacing.m,
             flex: 1,
             minWidth: 0,
+        },
+
+        lorebookChipRow: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: spacing.s,
+        },
+
+        lorebookChip: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            columnGap: 6,
+            maxWidth: '100%',
+            borderRadius: 999,
+            paddingLeft: 10,
+            paddingRight: 6,
+            paddingVertical: 5,
+            backgroundColor: withAlpha(color.primary._500, light ? 0.12 : 0.18),
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: withAlpha(color.primary._500, 0.35),
+        },
+
+        lorebookChipText: {
+            color: color.text._100,
+            fontSize: fontSize.s,
+            fontWeight: '500',
+            flexShrink: 1,
+        },
+
+        lorebookChipRemove: {
+            width: 18,
+            height: 18,
+            borderRadius: 9,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: withAlpha(color.neutral._300, light ? 0.72 : 0.6),
         },
     })
 }

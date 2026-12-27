@@ -136,5 +136,9 @@
     "character.selection.moved_other": "Moved {{count}} characters",
     "character.selection.deleted": "Deleted {{count}} characters",
     "character.selection.deleted_one": "Deleted {{count}} character",
-    "character.selection.deleted_other": "Deleted {{count}} characters"
+    "character.selection.deleted_other": "Deleted {{count}} characters",
+    "character.editor.lorebooks.attachedCount": "{{count}} attached",
+    "character.editor.lorebooks.empty": "No lorebooks attached",
+    "character.editor.lorebooks.removeAria": "Remove {{name}}",
+    "character.editor.lorebooks.title": "Lorebooks"
 }

@@ -12,10 +12,19 @@ jest.mock('../lib/hooks/ContextLimit', () => ({ useContextLimit: () => 200 }))
 jest.mock('../lib/hooks/liveQuery', () => ({
     useLiveQuerySync: (query: { source: string }) => ({ data: mockData[query.source] }),
 }))
+let mockAttachedLorebooks: Record<string, string[]> = {}
+let mockRequestedLorebookIds: (number | string)[] = []
+jest.mock('../lib/storage/MMKV', () => ({
+    mmkv: { getBoolean: () => false, getString: () => undefined, set: jest.fn(), remove: jest.fn() },
+    createMMKVStorage: () => ({ getItem: () => null, setItem: jest.fn(), removeItem: jest.fn() }),
+}))
 jest.mock('../lib/queries/contextAllocation', () => ({
     contextHistory: () => ({ source: 'history' }),
     contextAuthorNotes: () => ({ source: 'notes' }),
-    contextLorebooks: () => ({ source: 'books' }),
+    contextLorebooks: (ids: (number | string)[] = []) => {
+        mockRequestedLorebookIds = ids
+        return { source: 'books' }
+    },
 }))
 jest.mock('../lib/summaries/db', () => ({ summaryList: () => ({ source: 'summaries' }) }))
 let mockSummarySettings = { enabled: true, summaryRetainCount: 0 }
@@ -25,7 +34,7 @@ jest.mock('../lib/summaries/settingsStore', () => ({
 jest.mock('../lib/state/AppMode', () => ({ useAppMode: () => ({ appMode: 'remote' }) }))
 jest.mock('../lib/state/characters', () => ({
     Characters: {
-        useCharacterState: (select: any) => select({}),
+        useCharacterState: (select: any) => select({ card: { id: 1 } }),
         useUserStore: (select: any) => select({}),
     },
 }))
@@ -42,10 +51,14 @@ jest.mock('../lib/state/samplerStore', () => ({
     useCurrentSampler: () => ({ data: { genamt: 20 } }),
 }))
 const { create } = require('react-test-renderer')
+const { useCharacterLorebooksStore } = require('../lib/state/lorebooks/attachments')
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let mockData: Record<string, any[]>
 beforeEach(() => {
     mockSummarySettings = { enabled: true, summaryRetainCount: 0 }
+    mockAttachedLorebooks = {}
+    mockRequestedLorebookIds = []
+    useCharacterLorebooksStore.setState({ attachments: mockAttachedLorebooks })
     mockData = {
         history: [
             {
@@ -99,6 +112,7 @@ test('current history keeps updating after a previous prompt exists', async () =
 test('author-note reservations are live while lorebook limits remain opportunistic', async () => {
     mockData.notes = [{ chat_id: 1, character_id: null, content: 'note', token_length: 10 }]
     mockData.books = [{ name: 'Lore', token_budget: 500 }]
+    useCharacterLorebooksStore.setState({ attachments: { '1': ['1'] } })
     let result: ReturnType<typeof useContextAllocation>
     const Consumer = () => {
         const value = useContextAllocation()
@@ -111,6 +125,7 @@ test('author-note reservations are live while lorebook limits remain opportunist
     await act(async () => {
         screen = create(<Consumer />)
     })
+    expect(mockRequestedLorebookIds).toEqual([1])
     expect(result!.reserved).toBe(30)
     expect(result!.free).toBe(65)
     expect(result!.items.reserved.find((item) => item.key === 'chatNotes')?.tokens).toBe(10)
@@ -118,6 +133,10 @@ test('author-note reservations are live while lorebook limits remain opportunist
     mockData.notes[0].token_length = 25
     await act(async () => screen.update(<Consumer />))
     expect(result!.reserved).toBe(45)
+    await act(async () => {
+        useCharacterLorebooksStore.getState().detach(1, 1)
+    })
+    expect(result!.opportunistic).toEqual([])
     await act(async () => screen.unmount())
 })
 

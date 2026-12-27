@@ -134,5 +134,9 @@
     "character.selection.moved_other": "已移动 {{count}} 个角色",
     "character.selection.deleted": "已删除 {{count}} 个角色",
     "character.selection.deleted_one": "已删除 {{count}} 个角色",
-    "character.selection.deleted_other": "已删除 {{count}} 个角色"
+    "character.selection.deleted_other": "已删除 {{count}} 个角色",
+    "character.editor.lorebooks.attachedCount": "已关联 {{count}} 个",
+    "character.editor.lorebooks.empty": "未关联设定集",
+    "character.editor.lorebooks.removeAria": "移除 {{name}}",
+    "character.editor.lorebooks.title": "设定集"
 }

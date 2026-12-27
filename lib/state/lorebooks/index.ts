@@ -1,11 +1,29 @@
 import { FileUtils } from '@lib/utils/File'
 
-import { db as dbInternal } from './db'
+import {
+    useAttachedLorebookIds,
+    useCharacterLorebooksStore,
+    useLorebookUsageCount,
+} from './attachments'
+import { db as dbInternal, type LorebookWithEntryCount } from './db'
 import { lorebookImportSchema } from './schema'
 import { Logger } from '../Logger'
 
+export type { LorebookWithEntryCount }
+export {
+    getLorebookUsageCounts,
+    normalizeLorebookIds,
+    parseNumericLorebookIds,
+    useAttachedLorebookIds,
+    useCharacterLorebooksStore,
+    useLorebookUsageCount,
+} from './attachments'
+
 export namespace Lorebooks {
     export const db = dbInternal
+    export const useAttachmentsStore = useCharacterLorebooksStore
+    export const useAttachedIds = useAttachedLorebookIds
+    export const useUsageCount = useLorebookUsageCount
 
     export const importFromJSON = async () => {
         try {

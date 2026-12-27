@@ -28,5 +28,20 @@
     "lorebook.preferences.insertionDepth": "Insertion Depth",
     "lorebook.preferences.insertionType": "Insertion Strategy",
     "lorebook.title": "Lorebooks",
-    "lorebook.fields.keysPlaceholder": "Add a keyword…"
+    "lorebook.fields.keysPlaceholder": "Add a keyword…",
+    "lorebook.buttonWithCount": "Lorebooks ({{count}})",
+    "lorebook.picker.attachLabel": "Attach {{name}}",
+    "lorebook.picker.attachedCount": "{{count}} attached",
+    "lorebook.picker.detachLabel": "Detach {{name}}",
+    "lorebook.picker.emptyLibrary": "No lorebooks in your library yet. Create or import one in Lorebooks.",
+    "lorebook.picker.emptySearch": "No lorebooks match your search.",
+    "lorebook.picker.entryCount": "{{count}} entries",
+    "lorebook.picker.entryCount_one": "{{count}} entry",
+    "lorebook.picker.entryCount_other": "{{count}} entries",
+    "lorebook.picker.searchPlaceholder": "Search lorebooks…",
+    "lorebook.picker.title": "Character Lorebooks",
+    "lorebook.usage.charCount": "{{count}} chars",
+    "lorebook.usage.charCount_one": "{{count}} char",
+    "lorebook.usage.charCount_other": "{{count}} chars",
+    "lorebook.usage.unassigned": "Unassigned"
 }

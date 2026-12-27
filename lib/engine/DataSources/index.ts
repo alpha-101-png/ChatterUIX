@@ -91,16 +91,31 @@ const createAuthorNotesDataSource = async (
     }
 }
 
-export type SourceOptions = { macros: MacroValues; tokenizer: (text: string) => Promise<number> }
+const resolveChatCharacterId = async (
+    chatId = Chats.useChatState.getState().id,
+    explicitCharacterId?: number
+): Promise<number | undefined> => {
+    if (explicitCharacterId !== undefined) return explicitCharacterId
+    if (!chatId) return undefined
+    const chatData = await Chats.db.query.chatRow(chatId)
+    return chatData?.character_id
+}
+
+export type SourceOptions = {
+    macros: MacroValues
+    tokenizer: (text: string) => Promise<number>
+    characterId?: number
+}
 
 export const getDataSources = async (
     chatId?: number,
     options?: SourceOptions
 ): Promise<DataSource[]> => {
     const dataSources = [createExampleDataSource()]
+    const characterId = await resolveChatCharacterId(chatId, options?.characterId)
     const [authorNotesSource, lorebooks] = await Promise.all([
         createAuthorNotesDataSource(chatId, options),
-        createLorebookDataSource(),
+        createLorebookDataSource(characterId),
     ])
     if (authorNotesSource) dataSources.push(authorNotesSource)
 

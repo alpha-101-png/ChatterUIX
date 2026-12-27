@@ -6,7 +6,6 @@ import { FlatList } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import ListButton from '@components/buttons/ListButton'
-import ThemedSwitch from '@components/input/ThemedSwitch'
 import SectionTitle from '@components/text/SectionTitle'
 import TText from '@components/text/TText'
 import Alert from '@components/views/Alert'
@@ -18,7 +17,8 @@ import InputSheet from '@components/views/InputSheet'
 import { ListCardSection } from '@components/views/ListCard'
 import { LorebookType } from '@db/schema'
 import { useLiveQueryAsync } from '@lib/hooks/liveQuery'
-import { Lorebooks } from '@lib/state/lorebooks'
+import { Lorebooks, useLorebookUsageCount } from '@lib/state/lorebooks'
+import { getSurfaceHairlineColor, isLightTheme, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 
 import { useLorebookInfoState } from './LorebookInfo'
@@ -67,6 +67,10 @@ const LorebookManagerHeaderButtons = () => {
 
 const LorebookListItem: React.FC<{ lorebook: LorebookType }> = ({ lorebook }) => {
     const { t } = useTranslation()
+    const { color } = Theme.useTheme()
+    const light = isLightTheme(color)
+    const hairline = getSurfaceHairlineColor(color)
+    const usageCount = useLorebookUsageCount(lorebook.id)
     const { setId } = useLorebookInfoState()
     const router = useRouter()
     const handleDeleteLorebook = (id: number, name: string) => {
@@ -87,27 +91,45 @@ const LorebookListItem: React.FC<{ lorebook: LorebookType }> = ({ lorebook }) =>
             ],
         })
     }
+    const usageLabel =
+        usageCount === 0
+            ? t('lorebook.usage.unassigned', 'Unassigned')
+            : t('lorebook.usage.charCount', {
+                  count: usageCount,
+                  defaultValue: usageCount === 1 ? '{{count}} char' : '{{count}} chars',
+              })
+    const isAssigned = usageCount > 0
     return (
         <ListButton
             style={{ paddingHorizontal: 12 }}
-            active={lorebook.active ?? false}
+            active={false}
             onPress={() => {
                 setId(lorebook.id)
                 router.push('/lorebooks/info')
             }}>
-            <ListCardSection style={{ columnGap: 12 }}>
-                <ThemedSwitch
-                    value={lorebook?.active || false}
-                    onChangeValue={(active) =>
-                        Lorebooks.db.mutate.updateLorebookInfo(lorebook.id, {
-                            active,
-                        })
-                    }
-                />
-                <TText
-                    color={lorebook.active ? '100' : '400'}
-                    size={16}
-                    style={{ flexShrink: 1, paddingVertical: 12 }}>
+            <ListCardSection style={{ columnGap: 12, flex: 1, minWidth: 0 }}>
+                <View
+                    style={{
+                        borderRadius: 999,
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        backgroundColor: isAssigned
+                            ? withAlpha(color.primary._500, light ? 0.14 : 0.2)
+                            : withAlpha(color.neutral._300, light ? 0.72 : 0.65),
+                        borderWidth: 1,
+                        borderColor: isAssigned ? withAlpha(color.primary._500, 0.35) : hairline,
+                    }}>
+                    <Text
+                        style={{
+                            color: isAssigned ? color.primary._500 : color.text._400,
+                            fontSize: 11,
+                            fontWeight: '600',
+                            fontVariant: ['tabular-nums'],
+                        }}>
+                        {usageLabel}
+                    </Text>
+                </View>
+                <TText color="100" size={16} style={{ flexShrink: 1, paddingVertical: 12 }}>
                     {lorebook.name}
                 </TText>
             </ListCardSection>

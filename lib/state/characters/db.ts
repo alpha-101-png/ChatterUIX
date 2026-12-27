@@ -15,6 +15,7 @@ import {
 } from '@db/schema'
 import { assertChatEditable } from '@lib/state/chat/access'
 import { Logger } from '@lib/state/Logger'
+import { useCharacterLorebooksStore } from '@lib/state/lorebooks/attachments'
 
 import { buildBlankCharacterCard } from './schema'
 import type { CharacterCardV2 } from './schema'
@@ -596,6 +597,7 @@ namespace remove {
             .all()
         for (const chat of ownedChats) assertChatEditable(chat.id)
         database.delete(characters).where(eq(characters.id, characterId)).run()
+        useCharacterLorebooksStore.getState().removeCharacter(characterId)
         await database
             .delete(tags)
             .where(

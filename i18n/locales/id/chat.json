@@ -91,5 +91,8 @@
     "chat.regenerate.chipInstructions.moreDramatic": "Buat nada menjadi lebih dramatis.",
     "chat.state.failedToLoad": "Gagal memuat chat {{id}}",
     "chat.tokencount.title": "Batas Konteks",
-    "chat.tokencount.used": "Digunakan {{used}}, Maks {{max}}"
+    "chat.tokencount.used": "Digunakan {{used}}, Maks {{max}}",
+    "chat.creatorNotes.empty": "Belum ada catatan pembuat untuk karakter ini.",
+    "chat.creatorNotes.openAria": "Lihat catatan pembuat untuk {{name}}",
+    "chat.creatorNotes.title": "Catatan Pembuat"
 }

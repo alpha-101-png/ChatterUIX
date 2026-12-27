@@ -28,5 +28,20 @@
     "lorebook.preferences.insertionDepth": "Глубина включения",
     "lorebook.preferences.insertionType": "Стратегия включения",
     "lorebook.title": "учебники",
-    "lorebook.fields.keysPlaceholder": "Добавить ключевое слово…"
+    "lorebook.fields.keysPlaceholder": "Добавить ключевое слово…",
+    "lorebook.buttonWithCount": "Лорбуки ({{count}})",
+    "lorebook.picker.attachLabel": "Прикрепить {{name}}",
+    "lorebook.picker.attachedCount": "Прикреплено: {{count}}",
+    "lorebook.picker.detachLabel": "Открепить {{name}}",
+    "lorebook.picker.emptyLibrary": "В библиотеке пока нет лорбуков. Создайте или импортируйте лорбук.",
+    "lorebook.picker.emptySearch": "По вашему запросу лорбуки не найдены.",
+    "lorebook.picker.entryCount": "Записей: {{count}}",
+    "lorebook.picker.entryCount_one": "{{count}} запись",
+    "lorebook.picker.entryCount_other": "Записей: {{count}}",
+    "lorebook.picker.searchPlaceholder": "Поиск лорбуков…",
+    "lorebook.picker.title": "Лорбуки персонажа",
+    "lorebook.usage.charCount": "{{count}} перс.",
+    "lorebook.usage.charCount_one": "{{count}} перс.",
+    "lorebook.usage.charCount_other": "{{count}} перс.",
+    "lorebook.usage.unassigned": "Не назначен"
 }

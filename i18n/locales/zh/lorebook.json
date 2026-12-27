@@ -28,5 +28,20 @@
     "lorebook.preferences.insertionDepth": "插入深度",
     "lorebook.preferences.insertionType": "插入战略",
     "lorebook.title": "书店",
-    "lorebook.fields.keysPlaceholder": "添加关键词…"
+    "lorebook.fields.keysPlaceholder": "添加关键词…",
+    "lorebook.buttonWithCount": "设定集 ({{count}})",
+    "lorebook.picker.attachLabel": "关联 {{name}}",
+    "lorebook.picker.attachedCount": "已关联 {{count}} 个",
+    "lorebook.picker.detachLabel": "取消关联 {{name}}",
+    "lorebook.picker.emptyLibrary": "库中暂无设定集。请先创建或导入一个设定集。",
+    "lorebook.picker.emptySearch": "没有匹配的设定集。",
+    "lorebook.picker.entryCount": "{{count}} 条目",
+    "lorebook.picker.entryCount_one": "{{count}} 条目",
+    "lorebook.picker.entryCount_other": "{{count}} 条目",
+    "lorebook.picker.searchPlaceholder": "搜索设定集…",
+    "lorebook.picker.title": "角色设定集",
+    "lorebook.usage.charCount": "{{count}} 角色",
+    "lorebook.usage.charCount_one": "{{count}} 角色",
+    "lorebook.usage.charCount_other": "{{count}} 角色",
+    "lorebook.usage.unassigned": "未分配"
 }

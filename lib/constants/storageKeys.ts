@@ -22,4 +22,5 @@ export enum Storage {
     GenerationSettings = 'storage-generation-settings',
     SummarySettings = 'storage-summary-settings',
     LorebookPreferences = 'storage-lorebook-preference',
+    CharacterLorebooks = 'storage-character-lorebooks',
 }

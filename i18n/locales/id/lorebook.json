@@ -28,5 +28,20 @@
     "lorebook.preferences.insertionDepth": "Kedalaman Penyisipan",
     "lorebook.preferences.insertionType": "Strategi Penyisipan",
     "lorebook.title": "Buku pengetahuan",
-    "lorebook.fields.keysPlaceholder": "Tambah kata kunci…"
+    "lorebook.fields.keysPlaceholder": "Tambah kata kunci…",
+    "lorebook.buttonWithCount": "Buku pengetahuan ({{count}})",
+    "lorebook.picker.attachLabel": "Lampirkan {{name}}",
+    "lorebook.picker.attachedCount": "{{count}} terlampir",
+    "lorebook.picker.detachLabel": "Lepas {{name}}",
+    "lorebook.picker.emptyLibrary": "Belum ada lorebook di pustaka. Buat atau impor di Lorebook.",
+    "lorebook.picker.emptySearch": "Tidak ada lorebook yang cocok dengan pencarian.",
+    "lorebook.picker.entryCount": "{{count}} entri",
+    "lorebook.picker.entryCount_one": "{{count}} entri",
+    "lorebook.picker.entryCount_other": "{{count}} entri",
+    "lorebook.picker.searchPlaceholder": "Cari lorebook…",
+    "lorebook.picker.title": "Lorebook Karakter",
+    "lorebook.usage.charCount": "{{count}} karakter",
+    "lorebook.usage.charCount_one": "{{count}} karakter",
+    "lorebook.usage.charCount_other": "{{count}} karakter",
+    "lorebook.usage.unassigned": "Belum dipasang"
 }

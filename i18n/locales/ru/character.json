@@ -134,5 +134,9 @@
     "character.selection.moved_other": "Перемещено персонажей: {{count}}",
     "character.selection.deleted": "Удалено персонажей: {{count}}",
     "character.selection.deleted_one": "Удалён {{count}} персонаж",
-    "character.selection.deleted_other": "Удалено персонажей: {{count}}"
+    "character.selection.deleted_other": "Удалено персонажей: {{count}}",
+    "character.editor.lorebooks.attachedCount": "Прикреплено: {{count}}",
+    "character.editor.lorebooks.empty": "Лорбуки не прикреплены",
+    "character.editor.lorebooks.removeAria": "Убрать {{name}}",
+    "character.editor.lorebooks.title": "Лорбуки"
 }

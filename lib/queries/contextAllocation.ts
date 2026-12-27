@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
 
 import { db } from '@db/db'
 import {
@@ -9,6 +9,7 @@ import {
     lorebooks,
     swipeReasoning,
 } from '@db/schema'
+import { parseNumericLorebookIds } from '@lib/state/lorebooks/ids'
 
 // Read lengths and cached counts, not entire message bodies, for the live allocation estimate.
 export const contextHistory = (chatId: number) =>
@@ -48,13 +49,19 @@ export const contextAuthorNotes = (chatId?: number, characterId?: number) =>
             )
         )
 
-export const contextLorebooks = () =>
-    db
+export const contextLorebooks = (lorebookIds: readonly (number | string)[] = []) => {
+    const uniqueIds = parseNumericLorebookIds(lorebookIds)
+    return db
         .select({ id: lorebooks.id, name: lorebooks.name, token_budget: lorebooks.token_budget })
         .from(lorebooks)
         .innerJoin(
             lorebookEntries,
             and(eq(lorebookEntries.lorebook_id, lorebooks.id), eq(lorebookEntries.enable, true))
         )
-        .where(and(eq(lorebooks.active, true), gt(lorebooks.token_budget, 0)))
+        .where(
+            uniqueIds.length === 0
+                ? eq(lorebooks.id, -1)
+                : and(inArray(lorebooks.id, uniqueIds), gt(lorebooks.token_budget, 0))
+        )
         .groupBy(lorebooks.id)
+}

@@ -347,6 +347,7 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
     let simulatedEndsWithDoubleNewline = systemPrompt.endsWith('\n\n')
     let simulatedEndsWithNewline = systemPrompt.endsWith('\n')
 
+    const seenLorebookSources = new Set<string>()
     const runDataSources = async (sources: DataSource[]) => {
         for (const source of sources) {
             const remaining = maxLength - totalLength
@@ -369,6 +370,10 @@ export const collectContext = async (params: ContextBuilderParams & { mode: 'cha
             // Release the reservation before charging the actual returned content.
             totalLength -= source.tokenBudget
             for (const result of results) {
+                if (source.name === 'lorebook') {
+                    if (seenLorebookSources.has(result.source)) continue
+                    seenLorebookSources.add(result.source)
+                }
                 const isAfterSystem =
                     result.position.type === 'relative' &&
                     result.position.location === 'afterSystem'

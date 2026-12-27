@@ -148,7 +148,7 @@ export const captureGenerationInputs = (
     const dataSources =
         options.includeDataSources === false
             ? Promise.resolve([])
-            : getDataSources(chatId, { macros, tokenizer })
+            : getDataSources(chatId, { macros, tokenizer, characterId: character.id })
     // Preparation consumes the rejection; attachment copying/model loading may still be pending.
     void dataSources.catch(() => {})
     return {

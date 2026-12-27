@@ -7,7 +7,6 @@ import { useShallow } from 'zustand/react/shallow'
 
 import Drawer from '@components/views/Drawer'
 import { EdgeFadeFlatList } from '@components/views/EdgeFade'
-import HeaderTitle from '@components/views/HeaderTitle'
 import { AppSettings, AppSettingsDefault } from '@lib/constants/appSettings'
 import { useDebounce } from '@lib/hooks/Debounce'
 import { useLiveQuerySync } from '@lib/hooks/liveQuery'
@@ -237,10 +236,8 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ chatId, scrollData }) => {
                         style={styles.ambientGlow}
                     />
                 )}
-                {showModelname && appMode === 'local' && (
-                    <HeaderTitle
-                        headerTitle={() => !showSettings && !showChat && <ChatModelName />}
-                    />
+                {showModelname && appMode === 'local' && !showSettings && !showChat && (
+                    <ChatModelName />
                 )}
 
                 <EdgeFadeFlatList

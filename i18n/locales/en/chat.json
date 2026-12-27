@@ -91,5 +91,8 @@
     "chat.regenerate.chipInstructions.moreDramatic": "Make the tone more dramatic.",
     "chat.state.failedToLoad": "Failed to load chat {{id}}",
     "chat.tokencount.title": "Context Limit",
-    "chat.tokencount.used": "Used {{used}}, Max {{max}}"
+    "chat.tokencount.used": "Used {{used}}, Max {{max}}",
+    "chat.creatorNotes.empty": "No creator notes for this character.",
+    "chat.creatorNotes.openAria": "View creator notes for {{name}}",
+    "chat.creatorNotes.title": "Creator Notes"
 }

@@ -6,12 +6,15 @@ import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useShallow } from 'zustand/react/shallow'
 
 import ThemedButton from '@components/buttons/ThemedButton'
+import CharacterLorebookPickerModal from '@components/lorebooks/CharacterLorebookPickerModal'
 import Avatar from '@components/views/Avatar'
 import FadeBackrop from '@components/views/FadeBackdrop'
 import { Characters } from '@lib/state/characters'
 import { useAvatarViewerStore } from '@lib/state/components/AvatarViewer'
+import { useAttachedLorebookIds } from '@lib/state/lorebooks'
 import { getShadowColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 type AvatarViewerProps = {
     editorButton?: boolean
@@ -30,8 +33,9 @@ const AvatarViewer: React.FC<AvatarViewerProps> = ({ editorButton = true }) => {
         }))
     )
 
-    const { characterName, characterImageId } = Characters.useCharacterState(
+    const { characterId, characterName, characterImageId } = Characters.useCharacterState(
         useShallow((state) => ({
+            characterId: state.id,
             characterName: state.card?.name,
             characterImageId: state.card?.image_id,
         }))
@@ -45,6 +49,11 @@ const AvatarViewer: React.FC<AvatarViewerProps> = ({ editorButton = true }) => {
     )
 
     const [aspectRatio, setAspectRatio] = useState(1)
+    const [showLorebookPicker, setShowLorebookPicker] = useState(false)
+
+    const canManageLorebooks = !isUser && characterId !== undefined
+    const attachedLorebookIds = useAttachedLorebookIds(canManageLorebooks ? characterId : undefined)
+    const attachedCount = attachedLorebookIds.length
 
     const imageId = isUser ? userImageId : characterImageId
 
@@ -62,55 +71,87 @@ const AvatarViewer: React.FC<AvatarViewerProps> = ({ editorButton = true }) => {
         )
     }, [imageId])
 
-    return (
-        <Modal
-            transparent
-            statusBarTranslucent
-            navigationBarTranslucent
-            style={styles.modal}
-            animationType="fade"
-            visible={show}
-            onRequestClose={() => setShow(false)}>
-            <FadeBackrop handleOverlayClick={() => setShow(false)} />
-            <View style={styles.mainContainer}>
-                <Animated.View style={styles.bodyContainer} entering={FadeInDown}>
-                    <Avatar
-                        contentFit="cover"
-                        targetImage={Characters.getCardImageUri(imageId ?? -1)}
-                        style={[styles.avatar, { aspectRatio: aspectRatio }]}
-                    />
-                    <Text style={styles.name}>{name}</Text>
-                    <View style={styles.buttonContainer}>
-                        {editorButton && (
-                            <ThemedButton
-                                label={t('common.actions.edit')}
-                                iconName="edit"
-                                iconSize={18}
-                                variant="secondary"
-                                onPress={() => {
-                                    router.push(
-                                        isUser
-                                            ? '/users'
-                                            : '/characterEditor'
-                                    )
-                                    setShow(false)
-                                }}
-                            />
-                        )}
+    const handleCloseAll = () => {
+        setShowLorebookPicker(false)
+        setShow(false)
+    }
 
-                        <ThemedButton
-                            label={t('common.actions.close')}
-                            iconName="close"
-                            iconSize={18}
-                            variant="secondary"
-                            onPress={() => {
-                                setShow(false)
-                            }}
+    const pickerVisible = show && showLorebookPicker && canManageLorebooks
+    const previewVisible = show && !pickerVisible
+
+    const lorebooksLabel =
+        attachedCount > 0
+            ? t('lorebook.buttonWithCount', {
+                  count: attachedCount,
+                  defaultValue: 'Lorebooks ({{count}})',
+              })
+            : t('lorebook.title')
+
+    return (
+        <>
+            <Modal
+                transparent
+                statusBarTranslucent
+                navigationBarTranslucent
+                style={styles.modal}
+                animationType="fade"
+                visible={previewVisible}
+                onRequestClose={handleCloseAll}>
+                <FadeBackrop handleOverlayClick={handleCloseAll} />
+                <View style={styles.mainContainer}>
+                    <Animated.View style={styles.bodyContainer} entering={FadeInDown}>
+                        <Avatar
+                            contentFit="cover"
+                            targetImage={Characters.getCardImageUri(imageId ?? -1)}
+                            style={[styles.avatar, { aspectRatio: aspectRatio }]}
                         />
-                    </View>
-                </Animated.View>
-            </View>
-        </Modal>
+                        <Text style={styles.name}>{name}</Text>
+                        {(editorButton || canManageLorebooks) && (
+                            <View style={styles.buttonContainer}>
+                                {editorButton && (
+                                    <ThemedButton
+                                        label={t('common.actions.edit')}
+                                        iconName="edit"
+                                        iconSize={18}
+                                        variant="secondary"
+                                        viewStyle={styles.actionButton}
+                                        onPress={() => {
+                                            triggerSelectionHaptic()
+                                            router.push(isUser ? '/users' : '/characterEditor')
+                                            handleCloseAll()
+                                        }}
+                                    />
+                                )}
+
+                                {canManageLorebooks && (
+                                    <ThemedButton
+                                        label={lorebooksLabel}
+                                        iconName="book"
+                                        iconSize={18}
+                                        variant="secondary"
+                                        viewStyle={styles.actionButton}
+                                        labelStyle={styles.actionLabel}
+                                        onPress={() => {
+                                            triggerSelectionHaptic()
+                                            setShowLorebookPicker(true)
+                                        }}
+                                    />
+                                )}
+                            </View>
+                        )}
+                    </Animated.View>
+                </View>
+            </Modal>
+
+            {canManageLorebooks && (
+                <CharacterLorebookPickerModal
+                    visible={pickerVisible}
+                    characterId={characterId}
+                    characterName={characterName}
+                    onClose={handleCloseAll}
+                />
+            )}
+        </>
     )
 }
 
@@ -130,6 +171,8 @@ const useStyles = () => {
         },
 
         bodyContainer: {
+            width: '86%',
+            maxWidth: 360,
             shadowColor: getShadowColor(color.shadow),
             elevation: 10,
             paddingTop: spacing.xl2,
@@ -142,7 +185,7 @@ const useStyles = () => {
 
         avatar: {
             height: undefined,
-            width: '70%',
+            width: '78%',
             borderRadius: spacing.xl,
             borderWidth: borderWidth.m,
             borderColor: color.primary._300,
@@ -157,8 +200,19 @@ const useStyles = () => {
 
         buttonContainer: {
             marginTop: spacing.xl,
+            width: '100%',
             flexDirection: 'row',
-            columnGap: spacing.l,
+            columnGap: spacing.m,
+        },
+
+        actionButton: {
+            flex: 1,
+            minWidth: 0,
+            paddingHorizontal: spacing.m,
+        },
+
+        actionLabel: {
+            fontVariant: ['tabular-nums'],
         },
     })
 }

@@ -134,5 +134,9 @@
     "character.selection.moved_other": "{{count}} karakter dipindahkan",
     "character.selection.deleted": "{{count}} karakter dihapus",
     "character.selection.deleted_one": "{{count}} karakter dihapus",
-    "character.selection.deleted_other": "{{count}} karakter dihapus"
+    "character.selection.deleted_other": "{{count}} karakter dihapus",
+    "character.editor.lorebooks.attachedCount": "{{count}} terlampir",
+    "character.editor.lorebooks.empty": "Belum ada lorebook terlampir",
+    "character.editor.lorebooks.removeAria": "Lepas {{name}}",
+    "character.editor.lorebooks.title": "Lorebook"
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
@@ -30,18 +30,22 @@ import ChatWindow from '@screens/ChatScreen/ChatWindow'
 
 import AuthorNoteSheet from './AuthorNote'
 import AuthorNoteEditor from './AuthorNote/AuthorNoteEditor'
+import ChatHeaderTitle from './ChatHeaderTitle'
 import ChatEditor from './ChatWindow/ChatEditor'
 import ChatNotices from './ChatNotices'
+import CreatorNotesSheet from './CreatorNotesSheet'
 import PersonaPickerSheet from './PersonaPickerSheet'
 import SummarySheet from './Summaries'
 
 const ChatScreen = () => {
     const { t } = useTranslation()
     const insets = useSafeAreaInsets()
-    const { clearCharacterSelection, characterId } = Characters.useCharacterState(
+    const [showCreatorNotes, setShowCreatorNotes] = useState(false)
+    const { clearCharacterSelection, characterId, characterName } = Characters.useCharacterState(
         useShallow((state) => ({
             clearCharacterSelection: state.unloadCard,
             characterId: state.id,
+            characterName: state.card?.name,
         }))
     )
     const userId = Characters.useUserStore(useShallow((state) => state.id))
@@ -132,6 +136,11 @@ const ChatScreen = () => {
         return !showChats && <Drawer.Button drawerID={Drawer.ID.SETTINGS} />
     }
 
+    const renderHeaderTitle = () => {
+        if (showSettings || showChats || !characterName?.trim()) return null
+        return <ChatHeaderTitle onPress={() => setShowCreatorNotes(true)} />
+    }
+
     return (
         <Drawer.Gesture
             config={[
@@ -152,7 +161,7 @@ const ChatScreen = () => {
                     backgroundColor: 'transparent',
                 }}>
                 <Animated.View style={animatedStyle}>
-                    <HeaderTitle />
+                    <HeaderTitle headerTitle={renderHeaderTitle} />
                     <GuideHost
                         id="chat-ui"
                         enabled={!showSettings && !showChats && typeof chatId === 'number'}
@@ -169,6 +178,10 @@ const ChatScreen = () => {
                         <ChatInput />
                         <AvatarViewer />
                         <ChatEditor />
+                        <CreatorNotesSheet
+                            visible={showCreatorNotes}
+                            onClose={() => setShowCreatorNotes(false)}
+                        />
                         <SummarySheet />
                         <AuthorNoteSheet />
                         <AuthorNoteEditor />

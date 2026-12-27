@@ -333,6 +333,14 @@ jest.mock('../components/views/Avatar', () => (props: object) =>
     require('react').createElement('Avatar', props)
 )
 jest.mock('../components/views/AvatarViewer', () => () => null)
+jest.mock('../components/lorebooks/CharacterLorebookPickerModal', () => (props: object) =>
+    require('react').createElement('CharacterLorebookPickerModal', props)
+)
+jest.mock('../lib/state/lorebooks', () => ({
+    Lorebooks: { db: { live: { lorebookList: () => ({}) } } },
+    useAttachedLorebookIds: () => [],
+    useCharacterLorebooksStore: { getState: () => ({ detach: jest.fn(), toggle: jest.fn() }) },
+}))
 jest.mock('../components/views/ContextUsage', () => () => null)
 jest.mock('../components/views/BottomSheet', () => ({
     useBottomSheetRef: () => ({ current: null }),
@@ -396,7 +404,7 @@ beforeEach(() => {
         personality: 'Thoughtful and observant.',
         scenario: 'Rain falls outside the glass dome.',
         mes_example: '<START>\n{{char}}: "Keep your voice low."',
-        creator_notes: 'Best with slow-burn storytelling.',
+        creator_notes: '\n\n\n<br/>Best with\n\nslow-burn storytelling.',
         system_prompt: 'Stay grounded in sensory details.',
         post_history_instructions: 'End scenes with clear visual hooks.',
         creator: 'alpha',
@@ -667,8 +675,21 @@ describe('Pass 2 UI upgrades', () => {
             renderer.root.findByProps({ children: 'character.editor.fields.creatorNotes' })
         ).toBeDefined()
         expect(
+            renderer.root.findByProps({ children: 'Best with slow-burn storytelling.' })
+        ).toBeDefined()
+        expect(
             renderer.root.findByProps({ children: 'character.editor.fields.systemPrompt' })
         ).toBeDefined()
+
+        // Standalone Lorebooks tile opens picker without navigating to /characterLinks.
+        const lorebooksTile = renderer.root.findByProps({
+            accessibilityLabel: 'character.editor.lorebooks.title',
+        })
+        await act(async () => {
+            lorebooksTile.props.onPress()
+        })
+        const pickerModal = renderer.root.findByType('CharacterLorebookPickerModal')
+        expect(pickerModal.props.visible).toBe(true)
 
         // Manage Links tile routes to /characterLinks.
         const linksTile = renderer.root.findByProps({
