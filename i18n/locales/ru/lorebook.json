@@ -43,5 +43,8 @@
     "lorebook.usage.charCount": "{{count}} перс.",
     "lorebook.usage.charCount_one": "{{count}} перс.",
     "lorebook.usage.charCount_other": "{{count}} перс.",
-    "lorebook.usage.unassigned": "Не назначен"
+    "lorebook.usage.unassigned": "Не назначен",
+    "lorebook.activeInCurrentChat": "Активен в текущем чате",
+    "lorebook.assignedCharacters.title": "Назначенные персонажи",
+    "lorebook.assignedCharacters.empty": "Персонажи не найдены."
 }

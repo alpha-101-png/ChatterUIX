@@ -1,24 +1,29 @@
 import AntDesign, { AntDesignIconName } from '@react-native-vector-icons/ant-design/static'
-import { Href, useRouter } from 'expo-router'
+import { Href, usePathname, useRouter } from 'expo-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useMMKVBoolean } from 'react-native-mmkv'
 import Animated, { Easing, FadeInUp, SlideInLeft } from 'react-native-reanimated'
 
+import ActiveLorebookDot from '@components/lorebooks/ActiveLorebookDot'
+import Drawer from '@components/views/Drawer'
 import { EdgeFadeScrollView } from '@components/views/EdgeFade'
 import { useSpringPress } from '@lib/animations/useSpringPress'
 import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { AppSettings } from '@lib/constants/appSettings'
 import { useAppMode } from '@lib/state/AppMode'
+import { useActiveLorebooks } from '@lib/state/lorebooks'
 import { getSurfaceHairlineColor } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
+import { useLorebookInfoState } from '@screens/LorebookManagerScreen/LorebookInfo'
 
 type ButtonData = {
     name: string
-    path: Href | ButtonData[]
+    path: Href
     icon?: AntDesignIconName
+    expandableLorebooks?: boolean
 }
 
 type DrawerButtonProps = {
@@ -26,13 +31,156 @@ type DrawerButtonProps = {
     index: number
 }
 
+const ActiveLorebooksSubmenu = () => {
+    const { t } = useTranslation()
+    const router = useRouter()
+    const pathname = usePathname()
+    const { color } = Theme.useTheme()
+    const styles = useStyles()
+    const hairlineColor = getSurfaceHairlineColor(color)
+    const { hasOpenChat, activeLorebooks } = useActiveLorebooks()
+
+    const handleOpenLorebook = (lorebookId: number) => {
+        triggerSelectionHaptic()
+        useLorebookInfoState.getState().setId(lorebookId)
+        Drawer.useDrawerStore.getState().setShow(Drawer.ID.SETTINGS, false)
+        if (pathname !== '/lorebooks/info') {
+            router.push('/lorebooks/info')
+        }
+    }
+
+    if (activeLorebooks.length === 0) {
+        return (
+            <View style={layoutStyles.submenuContainer}>
+                <View style={layoutStyles.submenuRow}>
+                    <Animated.View
+                        entering={FadeInUp.duration(150).easing(Easing.out(Easing.exp))}
+                        style={[
+                            layoutStyles.guideLine,
+                            { borderColor: hairlineColor, maxHeight: '50%' },
+                        ]}
+                    />
+                    <View style={layoutStyles.submenuItemWrapper}>
+                        <Text
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                            style={styles.emptySubmenuText}>
+                            {hasOpenChat
+                                ? t('navigation.lorebooksNoneActive', 'No active lorebooks')
+                                : t('navigation.lorebooksNoChatOpen', 'No chat open')}
+                        </Text>
+                    </View>
+                </View>
+            </View>
+        )
+    }
+
+    return (
+        <View style={layoutStyles.submenuContainer}>
+            {activeLorebooks.map((lorebook, subIndex) => {
+                const isLast = subIndex === activeLorebooks.length - 1
+                return (
+                    <View key={lorebook.id} style={layoutStyles.submenuRow}>
+                        <Animated.View
+                            entering={FadeInUp.duration(150).easing(Easing.out(Easing.exp))}
+                            style={[
+                                layoutStyles.guideLine,
+                                {
+                                    borderColor: hairlineColor,
+                                    maxHeight: isLast ? '50%' : 'auto',
+                                },
+                            ]}
+                        />
+                        <Animated.View
+                            entering={FadeInUp.duration(150).easing(Easing.out(Easing.exp))}
+                            style={layoutStyles.submenuItemWrapper}>
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={lorebook.name}
+                                onPress={() => handleOpenLorebook(lorebook.id)}
+                                style={({ pressed }) => [
+                                    styles.submenuItemButton,
+                                    pressed && layoutStyles.pressed,
+                                ]}>
+                                <ActiveLorebookDot size={6} />
+                                <Text
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    style={styles.submenuItemText}>
+                                    {lorebook.name}
+                                </Text>
+                            </Pressable>
+                        </Animated.View>
+                    </View>
+                )
+            })}
+        </View>
+    )
+}
+
 const DrawerButton = ({ item, index }: DrawerButtonProps) => {
+    const { t } = useTranslation()
     const styles = useStyles()
     const router = useRouter()
     const [expanded, setExpanded] = useState(false)
     const { color } = Theme.useTheme()
-    const hairlineColor = getSurfaceHairlineColor(color)
     const springPress = useSpringPress()
+
+    if (item.expandableLorebooks) {
+        return (
+            <Animated.View
+                entering={SlideInLeft.duration(360 + index * 25)
+                    .withInitialValues({ originX: index * -120 - 320 })
+                    .easing(Easing.out(Easing.exp))}>
+                <View style={styles.splitRow}>
+                    <AnimatedPressable
+                        accessibilityRole="button"
+                        accessibilityLabel={item.name}
+                        onPressIn={springPress.onPressIn}
+                        onPressOut={springPress.onPressOut}
+                        style={[styles.splitRowMain, springPress.animatedStyle]}
+                        onPress={() => {
+                            triggerSelectionHaptic()
+                            router.push(item.path)
+                        }}>
+                        <View style={styles.rowLeft}>
+                            <AntDesign
+                                size={19}
+                                name={item.icon ?? 'question'}
+                                color={color.text._400}
+                            />
+                            <Text style={styles.rowText} numberOfLines={1}>
+                                {item.name}
+                            </Text>
+                        </View>
+                    </AnimatedPressable>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t(
+                            'navigation.lorebooksToggleActive',
+                            'Toggle active lorebooks'
+                        )}
+                        accessibilityState={{ expanded }}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        onPress={() => {
+                            triggerSelectionHaptic()
+                            setExpanded((current) => !current)
+                        }}
+                        style={({ pressed }) => [
+                            styles.chevronButton,
+                            pressed && layoutStyles.pressed,
+                        ]}>
+                        <AntDesign
+                            size={13}
+                            name={expanded ? 'up' : 'down'}
+                            color={color.text._400}
+                        />
+                    </Pressable>
+                </View>
+                {expanded && <ActiveLorebooksSubmenu />}
+            </Animated.View>
+        )
+    }
 
     return (
         <Animated.View
@@ -45,8 +193,7 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
                 style={[styles.rowButton, springPress.animatedStyle]}
                 onPress={() => {
                     triggerSelectionHaptic()
-                    if (Array.isArray(item.path)) setExpanded(!expanded)
-                    else router.push(item.path)
+                    router.push(item.path)
                 }}>
                 <View style={styles.rowLeft}>
                     <AntDesign size={19} name={item.icon ?? 'question'} color={color.text._400} />
@@ -54,37 +201,7 @@ const DrawerButton = ({ item, index }: DrawerButtonProps) => {
                         {item.name}
                     </Text>
                 </View>
-                {Array.isArray(item.path) && (
-                    <AntDesign
-                        size={13}
-                        name={expanded ? 'up' : 'down'}
-                        color={color.text._400}
-                    />
-                )}
             </AnimatedPressable>
-            {Array.isArray(item.path) && expanded && (
-                <View style={layoutStyles.submenuContainer}>
-                    {item.path.map((subitem, subIndex) => (
-                        <View key={`${subitem.name}-${subIndex}`} style={layoutStyles.submenuRow}>
-                            <Animated.View
-                                entering={FadeInUp.duration(150).easing(Easing.out(Easing.exp))}
-                                style={{
-                                    width: 22,
-                                    borderRightWidth: StyleSheet.hairlineWidth,
-                                    borderColor: hairlineColor,
-                                    maxHeight:
-                                        Array.isArray(item.path) && item.path.length - 1 === subIndex
-                                            ? '50%'
-                                            : 'auto',
-                                }}
-                            />
-                            <View style={{ flex: 1 }}>
-                                <DrawerButton item={subitem} index={subIndex} />
-                            </View>
-                        </View>
-                    ))}
-                </View>
-            )}
         </Animated.View>
     )
 }
@@ -116,7 +233,11 @@ const RouteList = () => {
                     {t('navigation.sections.modelAndPrompt', 'MODEL & PROMPT')}
                 </Text>
                 {primaryPaths.map((item, index) => (
-                    <DrawerButton key={`${String(item.path)}:${item.name}`} item={item} index={index} />
+                    <DrawerButton
+                        key={`${String(item.path)}:${item.name}`}
+                        item={item}
+                        index={index}
+                    />
                 ))}
             </View>
 
@@ -164,6 +285,17 @@ const layoutStyles = StyleSheet.create({
     submenuRow: {
         flexDirection: 'row',
     },
+    guideLine: {
+        width: 22,
+        borderRightWidth: StyleSheet.hairlineWidth,
+    },
+    submenuItemWrapper: {
+        flex: 1,
+        minWidth: 0,
+    },
+    pressed: {
+        opacity: 0.72,
+    },
 })
 
 const useStyles = () => {
@@ -192,6 +324,7 @@ const useStyles = () => {
             alignItems: 'center',
             columnGap: 14,
             flex: 1,
+            minWidth: 0,
         },
 
         rowButton: {
@@ -200,6 +333,53 @@ const useStyles = () => {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
+        },
+
+        splitRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+
+        splitRowMain: {
+            flex: 1,
+            minWidth: 0,
+            paddingLeft: spacing.xl,
+            paddingRight: 8,
+            paddingVertical: 11,
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+
+        chevronButton: {
+            paddingLeft: 8,
+            paddingRight: spacing.xl,
+            paddingVertical: 11,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+
+        submenuItemButton: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            columnGap: 10,
+            paddingLeft: 12,
+            paddingRight: spacing.xl,
+            paddingVertical: 8,
+        },
+
+        submenuItemText: {
+            fontSize: fontSize.m,
+            fontWeight: '500',
+            color: color.text._200,
+            flexShrink: 1,
+        },
+
+        emptySubmenuText: {
+            fontSize: fontSize.s,
+            color: color.text._500,
+            paddingLeft: 12,
+            paddingRight: spacing.xl,
+            paddingVertical: 8,
         },
     })
 }
@@ -227,20 +407,15 @@ const getPrimaryPaths = (remote: boolean, t: (input: string) => string): ButtonD
         icon: 'profile',
     },
     {
-        name: t('navigation.dataSources'),
-        path: [
-            {
-                name: t('summary.settings'),
-                path: '/summarySettings',
-                icon: 'file-text',
-            },
-            {
-                name: t('navigation.lorebooks'),
-                path: '/lorebooks',
-                icon: 'book',
-            },
-        ],
-        icon: 'file-search',
+        name: t('summary.settings'),
+        path: '/summarySettings',
+        icon: 'file-text',
+    },
+    {
+        name: t('navigation.lorebooks'),
+        path: '/lorebooks',
+        icon: 'book',
+        expandableLorebooks: true,
     },
     {
         name: t('navigation.tts'),

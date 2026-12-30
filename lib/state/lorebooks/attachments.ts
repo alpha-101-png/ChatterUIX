@@ -221,3 +221,35 @@ export const getLorebookUsageCounts = (
     }
     return counts
 }
+
+const EMPTY_NUMERIC_IDS: number[] = []
+
+/** Returns sorted positive numeric character IDs that currently attach the given lorebook ID. */
+export const getAssignedCharacterIds = (
+    attachments: CharacterLorebookMap,
+    lorebookId?: number | string
+): number[] => {
+    if (lorebookId === undefined || lorebookId === null) return EMPTY_NUMERIC_IDS
+    const normalized = normalizeLorebookId(lorebookId)
+    if (!normalized) return EMPTY_NUMERIC_IDS
+    const result: number[] = []
+    for (const [charKey, ids] of Object.entries(attachments)) {
+        if (!ids.includes(normalized)) continue
+        const parsed = Number(charKey)
+        if (Number.isInteger(parsed) && parsed > 0) {
+            result.push(parsed)
+        }
+    }
+    if (result.length === 0) return EMPTY_NUMERIC_IDS
+    return result.sort((a, b) => a - b)
+}
+
+/** Returns numeric character IDs that currently attach the given lorebook ID, updating reactively. */
+export const useLorebookAssignedCharacterIds = (lorebookId?: number | string): number[] => {
+    const attachments = useCharacterLorebooksStore((state) => state.attachments)
+    if (lorebookId === undefined || lorebookId === null) return EMPTY_NUMERIC_IDS
+    const normalized = normalizeLorebookId(lorebookId)
+    if (!normalized) return EMPTY_NUMERIC_IDS
+    return getAssignedCharacterIds(attachments, normalized)
+}
+

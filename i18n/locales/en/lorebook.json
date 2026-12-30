@@ -43,5 +43,8 @@
     "lorebook.usage.charCount": "{{count}} chars",
     "lorebook.usage.charCount_one": "{{count}} char",
     "lorebook.usage.charCount_other": "{{count}} chars",
-    "lorebook.usage.unassigned": "Unassigned"
+    "lorebook.usage.unassigned": "Unassigned",
+    "lorebook.activeInCurrentChat": "Active in current chat",
+    "lorebook.assignedCharacters.title": "Assigned Characters",
+    "lorebook.assignedCharacters.empty": "No characters found."
 }

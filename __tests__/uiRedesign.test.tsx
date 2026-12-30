@@ -8,6 +8,7 @@ import RouteList from '../components/views/SettingsDrawer/RouteList'
 import UserInfo from '../components/views/SettingsDrawer/UserInfo'
 import { useSelectionStore } from '../lib/state/characters/selectionStore'
 import { useCharacterSortStore } from '../lib/state/characters/sortStore'
+import { useCharacterLorebooksStore } from '../lib/state/lorebooks/attachments'
 import { DefaultColorSchemes } from '../lib/theme/ThemeColor'
 import {
     getCardCatchlightStyle,
@@ -25,9 +26,17 @@ const mockRouterPush = jest.fn()
 const mockOpenPicker = jest.fn()
 const mockImportCards = jest.fn()
 const mockSetPinned = jest.fn()
+const mockSetDrawerShow = jest.fn()
+const mockSetLorebookInfoId = jest.fn()
+let mockPathname = '/'
+let mockRootNavState: { routes: { name: string }[] } | undefined = { routes: [{ name: 'index' }] }
+let mockChatId: number | undefined = undefined
+let mockCharacterId: number | undefined = undefined
+let mockDrawerValues: Record<string, boolean> = {}
 let mockActiveTheme = DefaultColorSchemes.lavenderDark
 let mockFolderData: { id: number; name: string; members: { character_id: number }[]; isPinned: boolean }[] =
     []
+let mockLorebookData: { id: number; name: string }[] = []
 
 jest.mock('@appconfig', () => ({
     __esModule: true,
@@ -36,7 +45,8 @@ jest.mock('@appconfig', () => ({
 
 jest.mock('expo-router', () => ({
     useRouter: () => ({ push: mockRouterPush }),
-    usePathname: () => '/',
+    usePathname: () => mockPathname,
+    useRootNavigationState: () => mockRootNavState,
     useFocusEffect: jest.fn(),
 }))
 
@@ -134,7 +144,12 @@ jest.mock('../lib/theme/ThemeManager', () => ({
 }))
 
 jest.mock('../lib/hooks/liveQuery', () => ({
-    useLiveQueryAsync: () => ({ data: mockFolderData }),
+    useLiveQueryAsync: (_query: unknown, opts?: { key?: unknown[] }) => {
+        if (opts?.key?.[0] === 'active-lorebooks-list') {
+            return { data: mockLorebookData }
+        }
+        return { data: mockFolderData }
+    },
 }))
 
 jest.mock('../lib/state/AppMode', () => ({
@@ -176,6 +191,8 @@ jest.mock('../lib/state/samplerStore', () => ({
 jest.mock('../lib/state/chat', () => ({
     Chats: {
         useChat: () => ({ setId: jest.fn() }),
+        useChatState: (selector: (s: { id?: number }) => unknown) =>
+            selector({ id: mockChatId }),
         actions: { createChat: jest.fn(async () => 99) },
     },
 }))
@@ -186,8 +203,8 @@ jest.mock('../lib/state/characters', () => ({
         useUserStore: (
             selector: (s: { card?: { name: string; image_id: number }; setCard: jest.Mock }) => unknown
         ) => selector({ card: { name: 'Aria', image_id: 7 }, setCard: jest.fn() }),
-        useCharacterState: (selector: (s: { setCard: jest.Mock }) => unknown) =>
-            selector({ setCard: jest.fn() }),
+        useCharacterState: (selector: (s: { id?: number; setCard: jest.Mock }) => unknown) =>
+            selector({ id: mockCharacterId, setCard: jest.fn() }),
         actions: {
             importCards: (...args: unknown[]) => mockImportCards(...args),
             deleteCard: jest.fn(),
@@ -206,6 +223,31 @@ jest.mock('../lib/state/characters', () => ({
             },
         },
     },
+}))
+
+jest.mock('../lib/state/lorebooks/db', () => ({
+    db: {
+        live: {
+            lorebookList: () => ({ kind: 'lorebook-list' }),
+        },
+    },
+}))
+
+jest.mock('../lib/state/lorebooks', () => {
+    const active = require('../lib/state/lorebooks/active')
+    const attachments = require('../lib/state/lorebooks/attachments')
+    return {
+        ...active,
+        ...attachments,
+    }
+})
+
+jest.mock('../screens/LorebookManagerScreen/LorebookInfo', () => ({
+    __esModule: true,
+    useLorebookInfoState: Object.assign(
+        () => ({ id: undefined, setId: mockSetLorebookInfoId }),
+        { getState: () => ({ setId: mockSetLorebookInfoId }) }
+    ),
 }))
 
 jest.mock('../lib/state/characters/importState', () => ({
@@ -238,12 +280,23 @@ jest.mock('../components/views/Drawer', () => {
     const Body = ({ children, ...props }: any) =>
         ReactModule.createElement('DrawerBody', props, children)
     const Button = (props: any) => ReactModule.createElement('DrawerButton', props)
+    const useDrawerStore = Object.assign(
+        (selector: (s: { values: Record<string, boolean>; setShow: jest.Mock }) => unknown) =>
+            selector({ values: mockDrawerValues, setShow: mockSetDrawerShow }),
+        {
+            getState: () => ({
+                values: mockDrawerValues,
+                setShow: mockSetDrawerShow,
+            }),
+        }
+    )
     return {
         __esModule: true,
         default: {
             ID: { SETTINGS: 'settings' },
             Body,
             Button,
+            useDrawerStore,
         },
     }
 })
@@ -309,7 +362,17 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockActiveTheme = DefaultColorSchemes.lavenderDark
     mockFolderData = []
+    mockLorebookData = [
+        { id: 1, name: 'Arcane Codex' },
+        { id: 2, name: 'City Guide' },
+    ]
+    mockPathname = '/'
+    mockRootNavState = { routes: [{ name: 'index' }] }
+    mockChatId = undefined
+    mockCharacterId = undefined
+    mockDrawerValues = {}
     act(() => {
+        useCharacterLorebooksStore.setState({ attachments: {} })
         useSelectionStore.setState({ selectionMode: false, selectedIds: [] })
         useCharacterSortStore.setState({
             showSearch: false,
@@ -399,7 +462,8 @@ describe('Navigation Drawer redesign', () => {
             'navigation.api',
             'navigation.sampler',
             'navigation.formatting',
-            'navigation.dataSources',
+            'summary.settings',
+            'navigation.lorebooks',
             'navigation.tts',
             'APP',
             'navigation.settings',
@@ -408,12 +472,92 @@ describe('Navigation Drawer redesign', () => {
             ...(__DEV__ ? ['navigation.dev_tests'] : []),
         ]
         expect(routeLabels).toEqual(expectedRoutes)
+        expect(routeLabels).not.toContain('navigation.dataSources')
         expect(new Set(routeLabels).size).toBe(routeLabels.length)
 
         act(() => {
             renderer.unmount()
             routeRenderer.unmount()
         })
+    })
+
+    test('Lorebooks chevron expands/collapses independently, lists active lorebooks in open chat, avoids duplicate info push, and shows muted empty states otherwise', () => {
+        let renderer: any
+
+        // Case 1: outside a chat (even with stale IDs lingering) -> "No chat open"
+        mockRootNavState = { routes: [{ name: 'index' }] }
+        mockChatId = 42
+        mockCharacterId = 7
+        useCharacterLorebooksStore.setState({ attachments: { '7': ['1', '2'] } })
+        act(() => {
+            renderer = create(<RouteList />)
+        })
+
+        // Label tap navigates to /lorebooks without toggling expansion.
+        const lorebooksLink = renderer.root.findByProps({ accessibilityLabel: 'navigation.lorebooks' })
+        act(() => {
+            lorebooksLink.props.onPress()
+        })
+        expect(mockRouterPush).toHaveBeenCalledWith('/lorebooks')
+        mockRouterPush.mockClear()
+
+        const chevron = renderer.root.findByProps({ accessibilityLabel: 'Toggle active lorebooks' })
+        expect(chevron.props.accessibilityState.expanded).toBe(false)
+
+        act(() => {
+            chevron.props.onPress()
+        })
+        expect(mockRouterPush).not.toHaveBeenCalled()
+        expect(
+            renderer.root.findAllByType('Text').map((n: any) => n.props.children)
+        ).toContain('No chat open')
+
+        // Case 2: chat route open with zero attached lorebooks -> "No active lorebooks"
+        mockRootNavState = { routes: [{ name: 'index' }, { name: 'chat' }] }
+        act(() => {
+            useCharacterLorebooksStore.setState({ attachments: {} })
+            renderer.update(<RouteList />)
+        })
+        expect(
+            renderer.root.findAllByType('Text').map((n: any) => n.props.children)
+        ).toContain('No active lorebooks')
+
+        // Case 3: chat route open with attached lorebooks -> lists them, navigates to /lorebooks/info and closes drawer
+        act(() => {
+            useCharacterLorebooksStore.setState({ attachments: { '7': ['2', '1'] } })
+            renderer.update(<RouteList />)
+        })
+        const cityRow = renderer.root.findByProps({ accessibilityLabel: 'City Guide' })
+        act(() => {
+            cityRow.props.onPress()
+        })
+        expect(mockSetLorebookInfoId).toHaveBeenCalledWith(2)
+        expect(mockSetDrawerShow).toHaveBeenCalledWith('settings', false)
+        expect(mockRouterPush).toHaveBeenCalledWith('/lorebooks/info')
+
+        // Tapping another active lorebook while already on /lorebooks/info updates ID and closes drawer without pushing a duplicate route.
+        act(() => renderer.unmount())
+        mockPathname = '/lorebooks/info'
+        mockRouterPush.mockClear()
+        mockSetLorebookInfoId.mockClear()
+        mockSetDrawerShow.mockClear()
+        act(() => {
+            renderer = create(<RouteList />)
+        })
+        act(() => {
+            renderer.root
+                .findByProps({ accessibilityLabel: 'Toggle active lorebooks' })
+                .props.onPress()
+        })
+        const arcaneRow = renderer.root.findByProps({ accessibilityLabel: 'Arcane Codex' })
+        act(() => {
+            arcaneRow.props.onPress()
+        })
+        expect(mockSetLorebookInfoId).toHaveBeenCalledWith(1)
+        expect(mockSetDrawerShow).toHaveBeenCalledWith('settings', false)
+        expect(mockRouterPush).not.toHaveBeenCalled()
+
+        act(() => renderer.unmount())
     })
 })
 
@@ -426,6 +570,7 @@ describe('Home Screen dock, header search, and character row gestures', () => {
         })
 
         const dockWrapper = renderer.root.findByType('AnimatedView')
+        expect(dockWrapper.props.pointerEvents).toBe('box-none')
         const dockStyle = StyleSheet.flatten(dockWrapper.props.style)
         expect(dockStyle.bottom).toBe(28)
         expect(dockStyle.justifyContent).toBe('center')
@@ -444,6 +589,15 @@ describe('Home Screen dock, header search, and character row gestures', () => {
             importBtn.props.onPress()
         })
         expect(mockImportCards).toHaveBeenCalledTimes(1)
+
+        // When hidden (drawer open), dock disables pointer events and hides with opacity 0.
+        act(() => {
+            renderer.update(<FloatingDock navigationPending={navPending} hidden />)
+        })
+        const hiddenWrapper = renderer.root.findByType('AnimatedView')
+        expect(hiddenWrapper.props.pointerEvents).toBe('none')
+        expect(hiddenWrapper.props.accessibilityElementsHidden).toBe(true)
+        expect(StyleSheet.flatten(hiddenWrapper.props.style).opacity).toBe(0)
 
         act(() => renderer.unmount())
     })

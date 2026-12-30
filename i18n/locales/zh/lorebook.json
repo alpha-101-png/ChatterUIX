@@ -43,5 +43,8 @@
     "lorebook.usage.charCount": "{{count}} 角色",
     "lorebook.usage.charCount_one": "{{count}} 角色",
     "lorebook.usage.charCount_other": "{{count}} 角色",
-    "lorebook.usage.unassigned": "未分配"
+    "lorebook.usage.unassigned": "未分配",
+    "lorebook.activeInCurrentChat": "当前聊天已启用",
+    "lorebook.assignedCharacters.title": "已分配角色",
+    "lorebook.assignedCharacters.empty": "未找到角色。"
 }

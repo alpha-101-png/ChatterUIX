@@ -26,9 +26,14 @@ import { triggerSelectionHaptic } from '@lib/utils/haptics'
 type FloatingDockProps = {
     navigationPending: RefObject<boolean>
     animatedStyle?: ComponentProps<typeof Animated.View>['style']
+    hidden?: boolean
 }
 
-const FloatingDock: React.FC<FloatingDockProps> = ({ navigationPending, animatedStyle }) => {
+const FloatingDock: React.FC<FloatingDockProps> = ({
+    navigationPending,
+    animatedStyle,
+    hidden = false,
+}) => {
     const { t } = useTranslation()
     const insets = useSafeAreaInsets()
     const router = useRouter()
@@ -135,8 +140,15 @@ const FloatingDock: React.FC<FloatingDockProps> = ({ navigationPending, animated
             />
 
             <Animated.View
-                pointerEvents="box-none"
-                style={[styles.dockWrapper, { bottom: insets.bottom + 12 }, animatedStyle]}>
+                pointerEvents={hidden ? 'none' : 'box-none'}
+                accessibilityElementsHidden={hidden}
+                importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+                style={[
+                    styles.dockWrapper,
+                    { bottom: insets.bottom + 12 },
+                    animatedStyle,
+                    hidden && !animatedStyle && styles.hidden,
+                ]}>
                 {/* Left Pill Container: Create Character (accent), Import Character, Create Folder */}
                 <GuideTarget id="main.import" style={styles.leftGuideWrapper}>
                     <GlassSurface borderRadius={999} style={styles.leftPill}>
@@ -300,5 +312,8 @@ const styles = StyleSheet.create({
         height: 54,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    hidden: {
+        opacity: 0,
     },
 })

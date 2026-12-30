@@ -1,7 +1,6 @@
 {
     "navigation.about": "Tentang",
     "navigation.api": "API",
-    "navigation.dataSources": "Sumber Data",
     "navigation.dev_colortest": "[DEV] TesWarna",
     "navigation.dev_components": "[DEV] Komponen",
     "navigation.dev_markdown": "[DEV] Markdown",
@@ -9,6 +8,9 @@
     "navigation.formatting": "Pemformatan",
     "navigation.logs": "Log",
     "navigation.lorebooks": "Lorebooks",
+    "navigation.lorebooksNoChatOpen": "Tidak ada obrolan terbuka",
+    "navigation.lorebooksNoneActive": "Tidak ada lorebook aktif",
+    "navigation.lorebooksToggleActive": "Tampilkan lorebook aktif",
     "navigation.models": "Model",
     "navigation.sampler": "Sampler",
     "navigation.settings": "Pengaturan",

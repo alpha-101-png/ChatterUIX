@@ -7,6 +7,9 @@ type ThemeSurfaceColor = {
     mode?: 'light' | 'dark'
 }
 
+/** Shared green dot color used for active connection and active lorebook indicators. */
+export const STATUS_DOT_ACTIVE = '#34D399'
+
 /** Shared transparent surface overrides that strip card fill, border, and shadows. */
 export const TRANSPARENT_SURFACE_STYLE: ViewStyle = {
     backgroundColor: 'transparent',

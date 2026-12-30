@@ -84,6 +84,7 @@ const CharacterList: React.FC = () => {
         }))
     )
 
+    const settingsOpen = Drawer.useDrawerStore((state) => Boolean(state.values?.[Drawer.ID.SETTINGS]))
     const dockVisible = useSharedValue(1)
     const lastScrollY = useSharedValue(0)
 
@@ -110,14 +111,17 @@ const CharacterList: React.FC = () => {
         },
     })
 
-    const dockAnimatedStyle = useAnimatedStyle(() => ({
-        opacity: withTiming(dockVisible.value, { duration: 180 }),
-        transform: [
-            {
-                translateY: withTiming(dockVisible.value === 1 ? 0 : 120, { duration: 220 }),
-            },
-        ],
-    }))
+    const dockAnimatedStyle = useAnimatedStyle(() => {
+        const visible = dockVisible.value === 1 && !settingsOpen
+        return {
+            opacity: withTiming(visible ? 1 : 0, { duration: 180 }),
+            transform: [
+                {
+                    translateY: withTiming(visible ? 0 : 120, { duration: 220 }),
+                },
+            ],
+        }
+    }, [settingsOpen])
 
     const isRoot = currentFolderId === undefined
     const trimmedSearch = textFilter.trim()
@@ -317,7 +321,6 @@ const CharacterList: React.FC = () => {
     const hasSearchFilter = Boolean(trimmedSearch || tagFilter.length > 0)
 
     // do not render when not shown, optimizes some rerenders
-    const settingsOpen = Drawer.useDrawerStore((state) => !!state.values[Drawer.ID.SETTINGS])
     const path = usePathname()
     if (path !== '/') return null
 
@@ -421,13 +424,17 @@ const CharacterList: React.FC = () => {
                 bodyContainerStyle={{ paddingTop: 16 }}
             />
 
-            <FloatingBottomGradient visible={!selectionMode} height={108 + insets.bottom} />
+            <FloatingBottomGradient
+                visible={!selectionMode && !settingsOpen}
+                height={108 + insets.bottom}
+            />
             {selectionMode ? (
                 <SelectionBar allCharacterIds={allCharacterIds} bottomInset={insets.bottom} />
             ) : (
                 <FloatingDock
                     navigationPending={navigationPending}
                     animatedStyle={dockAnimatedStyle}
+                    hidden={settingsOpen}
                 />
             )}
         </View>

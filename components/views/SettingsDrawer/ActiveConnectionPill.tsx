@@ -9,12 +9,12 @@ import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { Llama } from '@lib/engine/Local/LlamaLocal'
 import { useActiveConnection } from '@lib/hooks/ActiveConnection'
 import { useAppModeStore } from '@lib/state/AppMode'
-import { getCardCatchlightStyle } from '@lib/theme/contrast'
+import { getCardCatchlightStyle, STATUS_DOT_ACTIVE } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
 import { cleanLocalModelFilename, getRemoteConnectionParts } from '@lib/utils/connectionDisplay'
 import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
-export const STATUS_DOT_ACTIVE = '#34D399'
+export { STATUS_DOT_ACTIVE }
 export const STATUS_DOT_INACTIVE = '#FBBF24'
 
 const ActiveConnectionPill = () => {

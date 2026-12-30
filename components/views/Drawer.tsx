@@ -207,6 +207,7 @@ const useStyles = () => {
             position: 'absolute',
             width: '100%',
             height: '100%',
+            zIndex: 100,
         },
         backdrop: {
             backgroundColor: 'rgba(0, 0, 0, 0.5)',

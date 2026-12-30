@@ -1,8 +1,14 @@
 import { FileUtils } from '@lib/utils/File'
 
 import {
+    getActiveLorebookIds,
+    useActiveLorebooks,
+    useHasOpenChat,
+} from './active'
+import {
     useAttachedLorebookIds,
     useCharacterLorebooksStore,
+    useLorebookAssignedCharacterIds,
     useLorebookUsageCount,
 } from './attachments'
 import { db as dbInternal, type LorebookWithEntryCount } from './db'
@@ -10,12 +16,15 @@ import { lorebookImportSchema } from './schema'
 import { Logger } from '../Logger'
 
 export type { LorebookWithEntryCount }
+export { getActiveLorebookIds, useActiveLorebooks, useHasOpenChat } from './active'
 export {
+    getAssignedCharacterIds,
     getLorebookUsageCounts,
     normalizeLorebookIds,
     parseNumericLorebookIds,
     useAttachedLorebookIds,
     useCharacterLorebooksStore,
+    useLorebookAssignedCharacterIds,
     useLorebookUsageCount,
 } from './attachments'
 
@@ -24,6 +33,10 @@ export namespace Lorebooks {
     export const useAttachmentsStore = useCharacterLorebooksStore
     export const useAttachedIds = useAttachedLorebookIds
     export const useUsageCount = useLorebookUsageCount
+    export const useAssignedCharacterIds = useLorebookAssignedCharacterIds
+    export const useActive = useActiveLorebooks
+    export const useChatOpen = useHasOpenChat
+    export const getActiveIds = getActiveLorebookIds
 
     export const importFromJSON = async () => {
         try {

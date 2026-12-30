@@ -1,11 +1,13 @@
 import AntDesign from '@react-native-vector-icons/ant-design/static'
 import { useRouter } from 'expo-router'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { FlatList } from 'react-native-gesture-handler'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import ListButton from '@components/buttons/ListButton'
+import ActiveLorebookDot from '@components/lorebooks/ActiveLorebookDot'
+import LorebookCharactersModal from '@components/lorebooks/LorebookCharactersModal'
 import SectionTitle from '@components/text/SectionTitle'
 import TText from '@components/text/TText'
 import Alert from '@components/views/Alert'
@@ -14,12 +16,15 @@ import ContextMenu from '@components/views/ContextMenu'
 import HeaderButton from '@components/views/HeaderButton'
 import HeaderTitle from '@components/views/HeaderTitle'
 import InputSheet from '@components/views/InputSheet'
-import { ListCardSection } from '@components/views/ListCard'
+import ListCard, { ListCardSection } from '@components/views/ListCard'
 import { LorebookType } from '@db/schema'
+import { useSpringPress } from '@lib/animations/useSpringPress'
+import { AnimatedPressable } from '@lib/components/AnimatedComponents'
 import { useLiveQueryAsync } from '@lib/hooks/liveQuery'
-import { Lorebooks, useLorebookUsageCount } from '@lib/state/lorebooks'
+import { Lorebooks, useActiveLorebooks, useLorebookUsageCount } from '@lib/state/lorebooks'
 import { getSurfaceHairlineColor, isLightTheme, withAlpha } from '@lib/theme/contrast'
 import { Theme } from '@lib/theme/ThemeManager'
+import { triggerSelectionHaptic } from '@lib/utils/haptics'
 
 import { useLorebookInfoState } from './LorebookInfo'
 import LorebookPreferenceEditor from './LorebookPreferenceEditor'
@@ -65,7 +70,17 @@ const LorebookManagerHeaderButtons = () => {
     )
 }
 
-const LorebookListItem: React.FC<{ lorebook: LorebookType }> = ({ lorebook }) => {
+type LorebookListItemProps = {
+    lorebook: LorebookType
+    isActive: boolean
+    onPressUsage: (lorebook: LorebookType) => void
+}
+
+const LorebookListItem: React.FC<LorebookListItemProps> = ({
+    lorebook,
+    isActive,
+    onPressUsage,
+}) => {
     const { t } = useTranslation()
     const { color } = Theme.useTheme()
     const light = isLightTheme(color)
@@ -73,6 +88,8 @@ const LorebookListItem: React.FC<{ lorebook: LorebookType }> = ({ lorebook }) =>
     const usageCount = useLorebookUsageCount(lorebook.id)
     const { setId } = useLorebookInfoState()
     const router = useRouter()
+    const rowPress = useSpringPress()
+
     const handleDeleteLorebook = (id: number, name: string) => {
         Alert.alert({
             title: t('lorebook.delete.title'),
@@ -91,6 +108,7 @@ const LorebookListItem: React.FC<{ lorebook: LorebookType }> = ({ lorebook }) =>
             ],
         })
     }
+
     const usageLabel =
         usageCount === 0
             ? t('lorebook.usage.unassigned', 'Unassigned')
@@ -99,43 +117,72 @@ const LorebookListItem: React.FC<{ lorebook: LorebookType }> = ({ lorebook }) =>
                   defaultValue: usageCount === 1 ? '{{count}} char' : '{{count}} chars',
               })
     const isAssigned = usageCount > 0
+
+    const badgeStyle = [
+        styles.usageBadge,
+        {
+            backgroundColor: isAssigned
+                ? withAlpha(color.primary._500, light ? 0.14 : 0.2)
+                : withAlpha(color.neutral._300, light ? 0.72 : 0.65),
+            borderColor: isAssigned ? withAlpha(color.primary._500, 0.35) : hairline,
+        },
+    ]
+
+    const badgeText = (
+        <Text
+            style={[
+                styles.usageBadgeText,
+                { color: isAssigned ? color.primary._500 : color.text._400 },
+            ]}>
+            {usageLabel}
+        </Text>
+    )
+
     return (
-        <ListButton
-            style={{ paddingHorizontal: 12 }}
-            active={false}
-            onPress={() => {
-                setId(lorebook.id)
-                router.push('/lorebooks/info')
-            }}>
-            <ListCardSection style={{ columnGap: 12, flex: 1, minWidth: 0 }}>
-                <View
-                    style={{
-                        borderRadius: 999,
-                        paddingHorizontal: 10,
-                        paddingVertical: 4,
-                        backgroundColor: isAssigned
-                            ? withAlpha(color.primary._500, light ? 0.14 : 0.2)
-                            : withAlpha(color.neutral._300, light ? 0.72 : 0.65),
-                        borderWidth: 1,
-                        borderColor: isAssigned ? withAlpha(color.primary._500, 0.35) : hairline,
-                    }}>
-                    <Text
-                        style={{
-                            color: isAssigned ? color.primary._500 : color.text._400,
-                            fontSize: 11,
-                            fontWeight: '600',
-                            fontVariant: ['tabular-nums'],
-                        }}>
-                        {usageLabel}
-                    </Text>
-                </View>
-                <TText color="100" size={16} style={{ flexShrink: 1, paddingVertical: 12 }}>
+        <ListCard active={false} style={styles.rowCard}>
+            {isAssigned ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${lorebook.name}: ${usageLabel}`}
+                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                    onPress={() => {
+                        triggerSelectionHaptic()
+                        onPressUsage(lorebook)
+                    }}
+                    style={({ pressed }) => [badgeStyle, pressed && styles.badgePressed]}>
+                    {badgeText}
+                </Pressable>
+            ) : (
+                <View style={badgeStyle}>{badgeText}</View>
+            )}
+
+            <AnimatedPressable
+                accessibilityRole="button"
+                accessibilityLabel={lorebook.name}
+                onPressIn={rowPress.onPressIn}
+                onPressOut={rowPress.onPressOut}
+                onPress={() => {
+                    setId(lorebook.id)
+                    router.push('/lorebooks/info')
+                }}
+                style={[styles.namePressable, rowPress.animatedStyle]}>
+                <TText color="100" size={16} numberOfLines={1} style={styles.nameText}>
                     {lorebook.name}
                 </TText>
-            </ListCardSection>
-            <ListCardSection>
+            </AnimatedPressable>
+
+            <ListCardSection style={styles.trailingSection}>
+                {isActive && (
+                    <ActiveLorebookDot
+                        size={8}
+                        accessibilityLabel={t(
+                            'lorebook.activeInCurrentChat',
+                            'Active in current chat'
+                        )}
+                    />
+                )}
                 <ContextMenu>
-                    <ContextMenu.Trigger iconStyle={{ paddingVertical: 12 }} icon="edit" />
+                    <ContextMenu.Trigger iconStyle={styles.menuIcon} icon="edit" />
                     <ContextMenu.Body>
                         <ContextMenu.Button
                             label={t('common.actions.delete')}
@@ -155,7 +202,7 @@ const LorebookListItem: React.FC<{ lorebook: LorebookType }> = ({ lorebook }) =>
                     </ContextMenu.Body>
                 </ContextMenu>
             </ListCardSection>
-        </ListButton>
+        </ListCard>
     )
 }
 
@@ -185,7 +232,25 @@ const LorebookManagerScreen = () => {
         key: ['lorebook-list'],
         watch: [{ table: 'lorebooks' }],
     })
+    const { hasOpenChat, activeIdSet } = useActiveLorebooks()
+    const [selectedLorebook, setSelectedLorebook] = useState<{
+        id: number
+        name: string
+    } | null>(null)
     const { t } = useTranslation()
+
+    const sortedLorebooks = useMemo(() => {
+        if (!hasOpenChat || activeIdSet.size === 0 || !lorebooks?.length) {
+            return lorebooks
+        }
+        const active: LorebookType[] = []
+        const inactive: LorebookType[] = []
+        for (const item of lorebooks) {
+            if (activeIdSet.has(String(item.id))) active.push(item)
+            else inactive.push(item)
+        }
+        return [...active, ...inactive]
+    }, [lorebooks, hasOpenChat, activeIdSet])
 
     return (
         <SafeAreaView style={{ paddingHorizontal: 12, rowGap: 8 }}>
@@ -197,14 +262,68 @@ const LorebookManagerScreen = () => {
 
             <FlatList
                 style={{ marginTop: 8 }}
-                data={lorebooks}
+                data={sortedLorebooks}
                 contentContainerStyle={{ rowGap: 12 }}
                 keyExtractor={(item) => item.id.toString()}
-                renderItem={({ item: lorebook }) => <LorebookListItem lorebook={lorebook} />}
+                renderItem={({ item: lorebook }) => (
+                    <LorebookListItem
+                        lorebook={lorebook}
+                        isActive={hasOpenChat && activeIdSet.has(String(lorebook.id))}
+                        onPressUsage={(target) =>
+                            setSelectedLorebook({ id: target.id, name: target.name })
+                        }
+                    />
+                )}
                 ListEmptyComponent={<LorebookEmpty />}
+            />
+
+            <LorebookCharactersModal
+                visible={selectedLorebook !== null}
+                lorebookId={selectedLorebook?.id}
+                lorebookName={selectedLorebook?.name}
+                onClose={() => setSelectedLorebook(null)}
             />
         </SafeAreaView>
     )
 }
 
 export default LorebookManagerScreen
+
+const styles = StyleSheet.create({
+    rowCard: {
+        paddingHorizontal: 12,
+        alignItems: 'center',
+        columnGap: 12,
+    },
+    usageBadge: {
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderWidth: 1,
+        flexShrink: 0,
+    },
+    badgePressed: {
+        opacity: 0.72,
+    },
+    usageBadgeText: {
+        fontSize: 11,
+        fontWeight: '600',
+        fontVariant: ['tabular-nums'],
+    },
+    namePressable: {
+        flex: 1,
+        minWidth: 0,
+        paddingVertical: 12,
+        justifyContent: 'center',
+    },
+    nameText: {
+        flexShrink: 1,
+    },
+    trailingSection: {
+        columnGap: 8,
+        flexShrink: 0,
+    },
+    menuIcon: {
+        paddingVertical: 12,
+    },
+})

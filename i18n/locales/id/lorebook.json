@@ -43,5 +43,8 @@
     "lorebook.usage.charCount": "{{count}} karakter",
     "lorebook.usage.charCount_one": "{{count}} karakter",
     "lorebook.usage.charCount_other": "{{count}} karakter",
-    "lorebook.usage.unassigned": "Belum dipasang"
+    "lorebook.usage.unassigned": "Belum dipasang",
+    "lorebook.activeInCurrentChat": "Aktif di obrolan saat ini",
+    "lorebook.assignedCharacters.title": "Karakter Terpasang",
+    "lorebook.assignedCharacters.empty": "Tidak ada karakter ditemukan."
 }

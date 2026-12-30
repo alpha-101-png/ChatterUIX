@@ -347,6 +347,18 @@ namespace live {
             orderBy: characters.id,
         })
     }
+
+    export const cardsByIds = (ids: readonly number[]) => {
+        return database.query.characters.findMany({
+            columns: {
+                id: true,
+                name: true,
+                image_id: true,
+            },
+            where: inArray(characters.id, ids.length > 0 ? [...ids] : [-1]),
+            orderBy: asc(characters.name),
+        })
+    }
 }
 
 type DatabaseTransaction = Parameters<Parameters<typeof database.transaction>[0]>[0]

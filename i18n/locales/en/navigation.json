@@ -1,7 +1,6 @@
 {
     "navigation.about": "About",
     "navigation.api": "API",
-    "navigation.dataSources": "Data Sources",
     "navigation.dev_colortest": "[DEV] ColorTest",
     "navigation.dev_components": "[DEV] Components",
     "navigation.dev_markdown": "[DEV] Markdown",
@@ -9,6 +8,9 @@
     "navigation.formatting": "Formatting",
     "navigation.logs": "Logs",
     "navigation.lorebooks": "Lorebooks",
+    "navigation.lorebooksNoChatOpen": "No chat open",
+    "navigation.lorebooksNoneActive": "No active lorebooks",
+    "navigation.lorebooksToggleActive": "Toggle active lorebooks",
     "navigation.models": "Models",
     "navigation.sampler": "Sampler",
     "navigation.settings": "Settings",

@@ -1,7 +1,6 @@
 {
     "navigation.about": "О приложении",
     "navigation.api": "API",
-    "navigation.dataSources": "Источники данных",
     "navigation.dev_colortest": "[DEV] Тест цвета",
     "navigation.dev_components": "[DEV] Компоненты",
     "navigation.dev_markdown": "[DEV] Markdown",
@@ -9,6 +8,9 @@
     "navigation.formatting": "Форматирование",
     "navigation.logs": "Логи",
     "navigation.lorebooks": "учебники",
+    "navigation.lorebooksNoChatOpen": "Чат не открыт",
+    "navigation.lorebooksNoneActive": "Нет активных лорбуков",
+    "navigation.lorebooksToggleActive": "Показать активные лорбуки",
     "navigation.models": "Модели",
     "navigation.sampler": "Семплер",
     "navigation.settings": "Настройки",

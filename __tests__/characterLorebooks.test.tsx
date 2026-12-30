@@ -18,6 +18,15 @@ import LorebookManagerScreen from '../screens/LorebookManagerScreen'
 const mockMMKV = new Map<string, string | boolean>()
 const mockRouterPush = jest.fn()
 const mockSetShowViewer = jest.fn()
+let mockRootNavState: { routes: { name: string }[] } | undefined = {
+    routes: [{ name: 'index' }, { name: 'chat' }],
+}
+let mockActiveChatId: number | undefined = 42
+let mockActiveCharacterId: number | undefined = 7
+const mockCharacters = [
+    { id: 7, name: 'Lyra', image_id: 10 },
+    { id: 8, name: 'Soren', image_id: null },
+]
 const mockLiveLorebooks = [
     { id: 1, name: 'Arcane Codex', description: '', active: true, token_budget: 200, entryCount: 3 },
     { id: 2, name: 'City Guide', description: '', active: false, token_budget: 150, entryCount: 1 },
@@ -74,6 +83,7 @@ jest.mock('expo-haptics', () => ({
 }))
 jest.mock('expo-router', () => ({
     useRouter: () => ({ push: mockRouterPush }),
+    useRootNavigationState: () => mockRootNavState,
 }))
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -81,6 +91,9 @@ jest.mock('react-i18next', () => ({
             if (typeof opts === 'string') return opts
             if (key === 'lorebook.buttonWithCount') return `Lorebooks (${opts?.count})`
             if (key === 'lorebook.title') return 'Lorebooks'
+            if (key === 'lorebook.activeInCurrentChat') return 'Active in current chat'
+            if (key === 'lorebook.assignedCharacters.title') return 'Assigned Characters'
+            if (key === 'lorebook.assignedCharacters.empty') return 'No characters found.'
             if (key === 'lorebook.picker.attachedCount') return `${opts?.count} attached`
             if (key === 'lorebook.picker.entryCount') {
                 return opts?.count === 1 ? '1 entry' : `${opts?.count} entries`
@@ -140,12 +153,24 @@ jest.mock('../lib/utils/chatFont', () => ({
     useChatFontFamily: () => 'CustomTestFont',
 }))
 jest.mock('../lib/hooks/liveQuery', () => ({
-    useLiveQueryAsync: (_query: unknown, opts?: { key?: unknown[] }) => {
+    useLiveQueryAsync: (query: any, opts?: { key?: unknown[]; enabled?: boolean }) => {
+        if (opts?.enabled === false) {
+            return { data: [] }
+        }
         if (opts?.key?.[0] === 'lorebook-picker-list') {
             return { data: mockCurrentLibrary }
         }
         if (opts?.key?.[0] === 'lorebook-list') {
             return { data: mockCurrentLibrary }
+        }
+        if (opts?.key?.[0] === 'active-lorebooks-list') {
+            return { data: mockCurrentLibrary }
+        }
+        if (opts?.key?.[0] === 'lorebook-assigned-characters') {
+            const ids = Array.isArray(opts?.key?.[2]) ? (opts.key[2] as number[]) : []
+            return {
+                data: mockCharacters.filter((c) => ids.includes(c.id)),
+            }
         }
         return { data: [] }
     },
@@ -155,34 +180,46 @@ jest.mock('../lib/state/lorebooks/state', () => ({
         getState: () => ({ insertionLocation: 'afterSystem', insertionDepth: 0 }),
     },
 }))
+jest.mock('../lib/state/lorebooks/db', () => ({
+    db: {
+        query: {
+            lorebooksByIds: jest.fn(async (ids: number[]) =>
+                mockLiveLorebooks.filter((book) => ids.includes(book.id))
+            ),
+            lorebookEntryList: jest.fn(async (id: number) => mockLorebookEntries[id] ?? []),
+        },
+        mutate: {
+            createLorebook: jest.fn(),
+            deleteLorebook: jest.fn(async (id: number) => {
+                require('../lib/state/lorebooks/attachments')
+                    .useCharacterLorebooksStore.getState()
+                    .pruneLorebook(id)
+            }),
+        },
+        live: {
+            lorebookList: () => ({ kind: 'list' }),
+            lorebookListWithEntryCounts: () => ({ kind: 'list-with-counts' }),
+        },
+    },
+}))
 jest.mock('../lib/state/lorebooks', () => {
+    const active = require('../lib/state/lorebooks/active')
     const attachments = require('../lib/state/lorebooks/attachments')
+    const { db } = require('../lib/state/lorebooks/db')
     return {
+        ...active,
         ...attachments,
         Lorebooks: {
             useAttachmentsStore: attachments.useCharacterLorebooksStore,
             useAttachedIds: attachments.useAttachedLorebookIds,
             useUsageCount: attachments.useLorebookUsageCount,
+            useAssignedCharacterIds: attachments.useLorebookAssignedCharacterIds,
+            useActive: active.useActiveLorebooks,
+            useChatOpen: active.useHasOpenChat,
+            getActiveIds: active.getActiveLorebookIds,
             importFromJSON: jest.fn(),
             exportToJSON: jest.fn(),
-            db: {
-                query: {
-                    lorebooksByIds: jest.fn(async (ids: number[]) =>
-                        mockLiveLorebooks.filter((book) => ids.includes(book.id))
-                    ),
-                    lorebookEntryList: jest.fn(async (id: number) => mockLorebookEntries[id] ?? []),
-                },
-                mutate: {
-                    createLorebook: jest.fn(),
-                    deleteLorebook: jest.fn(async (id: number) => {
-                        attachments.useCharacterLorebooksStore.getState().pruneLorebook(id)
-                    }),
-                },
-                live: {
-                    lorebookList: () => ({ kind: 'list' }),
-                    lorebookListWithEntryCounts: () => ({ kind: 'list-with-counts' }),
-                },
-            },
+            db,
         },
     }
 })
@@ -223,10 +260,15 @@ jest.mock('../lib/hooks/TextFilter', () => ({
 }))
 jest.mock('../lib/state/characters', () => ({
     Characters: {
-        getCardImageUri: () => 'file:///avatar.png',
-        db: { live: { card: () => ({ sync: () => mockActiveCharacter }) } },
+        getCardImageUri: (id: number) => `file:///cards/${id}.png`,
+        db: {
+            live: {
+                card: () => ({ sync: () => mockActiveCharacter }),
+                cardsByIds: (ids: number[]) => ({ kind: 'cards-by-ids', ids }),
+            },
+        },
         useCharacterState: (selector: (s: any) => unknown) =>
-            selector({ id: 7, card: mockActiveCharacter }),
+            selector({ id: mockActiveCharacterId, card: mockActiveCharacter }),
         useUserStore: Object.assign(
             (selector: (s: any) => unknown) => selector({ id: 99, card: mockActiveUser }),
             { getState: () => ({ id: 99, card: mockActiveUser }) }
@@ -235,7 +277,10 @@ jest.mock('../lib/state/characters', () => ({
 }))
 jest.mock('../lib/state/chat', () => ({
     Chats: {
-        useChatState: { getState: () => ({ id: 42 }) },
+        useChatState: Object.assign(
+            (selector: (s: any) => unknown) => selector({ id: mockActiveChatId }),
+            { getState: () => ({ id: mockActiveChatId }) }
+        ),
         db: {
             live: {
                 chat: () => ({ sync: () => ({ messages: [] }) }),
@@ -477,7 +522,7 @@ describe('pure library prompt assembly & deduplication', () => {
 })
 
 describe('pure Lorebooks library screen', () => {
-    test('renders usage badges without any global toggle switch', async () => {
+    test('renders usage badges without any global toggle switch, opens assigned-characters modal on tap, and keeps Unassigned non-interactive', async () => {
         useCharacterLorebooksStore.setState({ attachments: { '7': ['1'], '8': ['1'] } })
         let renderer: ReturnType<typeof create>
         await act(async () => {
@@ -488,6 +533,73 @@ describe('pure Lorebooks library screen', () => {
             .map((node: any) => node.props.children)
         expect(textValues).toContain('2 chars')
         expect(textValues).toContain('Unassigned')
+
+        // Unassigned badge is not rendered as a button.
+        expect(
+            renderer!.root.findAllByProps({ accessibilityLabel: 'City Guide: Unassigned' })
+        ).toHaveLength(0)
+
+        // Tapping the assigned badge opens the read-only modal with Lyra and Soren.
+        const assignedBadge = renderer!.root.findByProps({
+            accessibilityLabel: 'Arcane Codex: 2 chars',
+        })
+        await act(async () => {
+            assignedBadge.props.onPress()
+        })
+
+        const modalTexts = renderer!
+            .root.findAll((node: any) => typeof node.props?.children === 'string')
+            .map((node: any) => node.props.children)
+        expect(modalTexts).toContain('Assigned Characters')
+        expect(modalTexts).toContain('Lyra')
+        expect(modalTexts).toContain('Soren')
+
+        // Missing image_id falls back to empty URI string safely.
+        const avatars = renderer!.root.findAllByType('Avatar')
+        expect(avatars.map((a: any) => a.props.targetImage)).toEqual([
+            'file:///cards/10.png',
+            '',
+        ])
+
+        await act(async () => renderer!.unmount())
+    })
+
+    test('shows green dot and sorts active lorebooks first only when a chat is open (guards against stale IDs)', async () => {
+        // Attach books 3 and 2 (reverse order of default [1, 2, 3]) to character 7.
+        useCharacterLorebooksStore.setState({ attachments: { '7': ['3', '2'] } })
+
+        // Case 1: chat route open with active chatId & characterId -> books 2 and 3 sort before 1.
+        mockRootNavState = { routes: [{ name: 'index' }, { name: 'chat' }] }
+        mockActiveChatId = 42
+        mockActiveCharacterId = 7
+        let renderer: ReturnType<typeof create>
+        await act(async () => {
+            renderer = create(<LorebookManagerScreen />)
+        })
+
+        const openDots = renderer!.root
+            .findAllByProps({ accessibilityLabel: 'Active in current chat' })
+            .filter((node: any) => node.type === 'View')
+        expect(openDots).toHaveLength(2)
+
+        const openFlatList = renderer!.root.findByType('FlatList')
+        // Secondary default order preserved within active group: [2, 3], then inactive: [1].
+        expect(openFlatList.props.data.map((b: any) => b.id)).toEqual([2, 3, 1])
+
+        // Case 2: back on Home (no 'chat' route), even with stale chatId & characterId lingering -> zero active!
+        mockRootNavState = { routes: [{ name: 'index' }, { name: 'lorebooks/index' }] }
+        await act(async () => {
+            renderer!.update(<LorebookManagerScreen key="home" />)
+        })
+        expect(
+            renderer!.root
+                .findAllByProps({ accessibilityLabel: 'Active in current chat' })
+                .filter((node: any) => node.type === 'View')
+        ).toHaveLength(0)
+        expect(renderer!.root.findByType('FlatList').props.data.map((b: any) => b.id)).toEqual([
+            1, 2, 3,
+        ])
+
         await act(async () => renderer!.unmount())
     })
 })
