@@ -18,8 +18,15 @@ import LorebookManagerScreen from '../screens/LorebookManagerScreen'
 const mockMMKV = new Map<string, string | boolean>()
 const mockRouterPush = jest.fn()
 const mockSetShowViewer = jest.fn()
-let mockRootNavState: { routes: { name: string }[] } | undefined = {
-    routes: [{ name: 'index' }, { name: 'chat' }],
+let mockPathname = '/chat'
+let mockRootNavState: any = {
+    index: 0,
+    routes: [
+        {
+            name: '__root',
+            state: { index: 1, routes: [{ name: 'index' }, { name: 'chat' }] },
+        },
+    ],
 }
 let mockActiveChatId: number | undefined = 42
 let mockActiveCharacterId: number | undefined = 7
@@ -83,6 +90,7 @@ jest.mock('expo-haptics', () => ({
 }))
 jest.mock('expo-router', () => ({
     useRouter: () => ({ push: mockRouterPush }),
+    usePathname: () => mockPathname,
     useRootNavigationState: () => mockRootNavState,
 }))
 jest.mock('react-i18next', () => ({
@@ -568,8 +576,24 @@ describe('pure Lorebooks library screen', () => {
         // Attach books 3 and 2 (reverse order of default [1, 2, 3]) to character 7.
         useCharacterLorebooksStore.setState({ attachments: { '7': ['3', '2'] } })
 
-        // Case 1: chat route open with active chatId & characterId -> books 2 and 3 sort before 1.
-        mockRootNavState = { routes: [{ name: 'index' }, { name: 'chat' }] }
+        // Case 1: /lorebooks pushed from an open chat (real Expo Router __root -> state.routes) -> books 2 and 3 sort before 1.
+        mockPathname = '/lorebooks'
+        mockRootNavState = {
+            index: 0,
+            routes: [
+                {
+                    name: '__root',
+                    state: {
+                        index: 2,
+                        routes: [
+                            { name: 'index' },
+                            { name: 'chat' },
+                            { name: 'lorebooks/index' },
+                        ],
+                    },
+                },
+            ],
+        }
         mockActiveChatId = 42
         mockActiveCharacterId = 7
         let renderer: ReturnType<typeof create>
@@ -586,8 +610,19 @@ describe('pure Lorebooks library screen', () => {
         // Secondary default order preserved within active group: [2, 3], then inactive: [1].
         expect(openFlatList.props.data.map((b: any) => b.id)).toEqual([2, 3, 1])
 
-        // Case 2: back on Home (no 'chat' route), even with stale chatId & characterId lingering -> zero active!
-        mockRootNavState = { routes: [{ name: 'index' }, { name: 'lorebooks/index' }] }
+        // Case 2: /lorebooks opened from Home (no 'chat' route in __root.state.routes), even with stale chatId & characterId lingering -> zero active!
+        mockRootNavState = {
+            index: 0,
+            routes: [
+                {
+                    name: '__root',
+                    state: {
+                        index: 1,
+                        routes: [{ name: 'index' }, { name: 'lorebooks/index' }],
+                    },
+                },
+            ],
+        }
         await act(async () => {
             renderer!.update(<LorebookManagerScreen key="home" />)
         })

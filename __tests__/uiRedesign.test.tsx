@@ -29,7 +29,10 @@ const mockSetPinned = jest.fn()
 const mockSetDrawerShow = jest.fn()
 const mockSetLorebookInfoId = jest.fn()
 let mockPathname = '/'
-let mockRootNavState: { routes: { name: string }[] } | undefined = { routes: [{ name: 'index' }] }
+let mockRootNavState: any = {
+    index: 0,
+    routes: [{ name: '__root', state: { index: 0, routes: [{ name: 'index' }] } }],
+}
 let mockChatId: number | undefined = undefined
 let mockCharacterId: number | undefined = undefined
 let mockDrawerValues: Record<string, boolean> = {}
@@ -367,7 +370,10 @@ beforeEach(() => {
         { id: 2, name: 'City Guide' },
     ]
     mockPathname = '/'
-    mockRootNavState = { routes: [{ name: 'index' }] }
+    mockRootNavState = {
+        index: 0,
+        routes: [{ name: '__root', state: { index: 0, routes: [{ name: 'index' }] } }],
+    }
     mockChatId = undefined
     mockCharacterId = undefined
     mockDrawerValues = {}
@@ -485,7 +491,10 @@ describe('Navigation Drawer redesign', () => {
         let renderer: any
 
         // Case 1: outside a chat (even with stale IDs lingering) -> "No chat open"
-        mockRootNavState = { routes: [{ name: 'index' }] }
+        mockRootNavState = {
+            index: 0,
+            routes: [{ name: '__root', state: { index: 0, routes: [{ name: 'index' }] } }],
+        }
         mockChatId = 42
         mockCharacterId = 7
         useCharacterLorebooksStore.setState({ attachments: { '7': ['1', '2'] } })
@@ -512,8 +521,16 @@ describe('Navigation Drawer redesign', () => {
             renderer.root.findAllByType('Text').map((n: any) => n.props.children)
         ).toContain('No chat open')
 
-        // Case 2: chat route open with zero attached lorebooks -> "No active lorebooks"
-        mockRootNavState = { routes: [{ name: 'index' }, { name: 'chat' }] }
+        // Case 2: chat route open (nested inside __root) with zero attached lorebooks -> "No active lorebooks"
+        mockRootNavState = {
+            index: 0,
+            routes: [
+                {
+                    name: '__root',
+                    state: { index: 1, routes: [{ name: 'index' }, { name: 'chat' }] },
+                },
+            ],
+        }
         act(() => {
             useCharacterLorebooksStore.setState({ attachments: {} })
             renderer.update(<RouteList />)
@@ -538,6 +555,22 @@ describe('Navigation Drawer redesign', () => {
         // Tapping another active lorebook while already on /lorebooks/info updates ID and closes drawer without pushing a duplicate route.
         act(() => renderer.unmount())
         mockPathname = '/lorebooks/info'
+        mockRootNavState = {
+            index: 0,
+            routes: [
+                {
+                    name: '__root',
+                    state: {
+                        index: 2,
+                        routes: [
+                            { name: 'index' },
+                            { name: 'chat' },
+                            { name: 'lorebooks/info' },
+                        ],
+                    },
+                },
+            ],
+        }
         mockRouterPush.mockClear()
         mockSetLorebookInfoId.mockClear()
         mockSetDrawerShow.mockClear()
